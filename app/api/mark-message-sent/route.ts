@@ -10,10 +10,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { lead_id, follow_up_days = 7, contact_method = "whatsapp" } = (await request.json()) as {
+  const { lead_id, follow_up_days = 7, contact_method = "linkedin" } = (await request.json()) as {
     lead_id: string;
     follow_up_days?: number;
-    contact_method?: "whatsapp" | "email" | "phone";
+    contact_method?: "linkedin" | "email" | "phone" | "whatsapp";
   };
 
   if (!lead_id) {
@@ -30,6 +30,8 @@ export async function POST(request: Request) {
     .update({
       last_contacted_at: now.toISOString(),
       next_follow_up_at: nextFollowUp.toISOString(),
+      stage: "contacted",
+      updated_at: now.toISOString(),
     })
     .eq("id", lead_id);
 
@@ -37,21 +39,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: leadError.message }, { status: 500 });
   }
 
-  // Log the interaction with the contact method used
   const interactionTypeMap: Record<string, string> = {
-    whatsapp: "whatsapp_sent",
+    linkedin: "linkedin_sent",
     email: "email",
     phone: "call",
+    whatsapp: "whatsapp_sent",
   };
   const messageContentMap: Record<string, string> = {
-    whatsapp: "WhatsApp message sent",
+    linkedin: "LinkedIn message sent",
     email: "Email sent",
     phone: "Phone call made",
+    whatsapp: "WhatsApp message sent",
   };
 
   await admin.from("zoftware_interactions").insert({
     lead_id,
-    type: interactionTypeMap[contact_method] || "whatsapp_sent",
+    type: interactionTypeMap[contact_method] || "linkedin_sent",
     message_content: messageContentMap[contact_method] || "Initial message sent",
     sent_at: now.toISOString(),
   });

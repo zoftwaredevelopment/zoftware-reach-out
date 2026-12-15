@@ -13,16 +13,18 @@ export function SendConfirmBar({
   unansweredOutboundCount = 0,
 }: {
   leadId: string;
-  channel: "whatsapp" | "email";
+  channel: "linkedin" | "email" | "whatsapp";
   messageText: string;
   onDone?: () => void;
   onDismiss?: () => void;
-  /** outbound with no client reply — suggest disapprove at 2+ */
   unansweredOutboundCount?: number;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const channelLabel =
+    channel === "linkedin" ? "LinkedIn" : channel === "email" ? "email" : "WhatsApp";
 
   const confirmSend = async () => {
     setBusy(true);
@@ -78,8 +80,7 @@ export function SendConfirmBar({
   return (
     <div className="mt-2 p-3 rounded-lg border border-amber-200 bg-amber-50 space-y-2">
       <p className="text-sm text-amber-900 font-medium">
-        Sent via {channel === "whatsapp" ? "WhatsApp" : "email"}? Confirm to log
-        and leave the top of the pile.
+        Sent via {channelLabel}? Confirm to log and leave the top of the pile.
       </p>
       {unansweredOutboundCount >= 2 && (
         <p className="text-xs text-red-700">

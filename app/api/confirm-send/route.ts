@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     disapprove,
   } = body as {
     lead_id: string;
-    channel?: "whatsapp" | "email";
+    channel?: "linkedin" | "email" | "whatsapp";
     message_text?: string;
     disapprove?: boolean;
   };
@@ -57,7 +57,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Soft-block company if the column exists; ignore if schema differs
     if (leadRow?.company_id) {
       try {
         await admin
@@ -65,7 +64,7 @@ export async function POST(request: Request) {
           .update({ disapproved_at: now })
           .eq("id", leadRow.company_id);
       } catch {
-        // column may not exist yet — non-fatal
+        // optional column
       }
     }
 
@@ -79,8 +78,13 @@ export async function POST(request: Request) {
     );
   }
 
-  const type = channel === "email" ? "email" : "whatsapp_sent";
-  const notes = channel === "email" ? "email_paste" : null;
+  const typeMap: Record<string, string> = {
+    linkedin: "linkedin_sent",
+    email: "email",
+    whatsapp: "whatsapp_sent",
+  };
+  const type = typeMap[channel] || "linkedin_sent";
+  const notes = channel === "email" ? "email_paste" : channel === "linkedin" ? "linkedin_paste" : null;
 
   const { error: intErr } = await admin.from("zoftware_interactions").insert({
     lead_id,

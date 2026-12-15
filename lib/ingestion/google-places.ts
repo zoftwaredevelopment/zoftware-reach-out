@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Industry, SavedSearch } from "@/lib/types";
+import { findLinkedInOnWebsite } from "./linkedin-from-website";
 
 export interface GooglePlaceResult {
   place_id: string;
@@ -18,18 +19,30 @@ export interface IngestSummary {
   inserted: number;
   duplicates: number;
   failed: number;
+  linkedin_found: number;
   error: string | null;
 }
 
 const INDUSTRY_SEARCH_TERMS: Record<Industry, string[]> = {
   cleaning: ["cleaning service", "cleaners", "house cleaning", "commercial cleaning"],
-  contractor: ["general contractor", "home renovation", "handyman", "electrical contractor", "plumbing contractor"],
+  contractor: [
+    "general contractor",
+    "home renovation",
+    "handyman",
+    "electrical contractor",
+    "plumbing contractor",
+  ],
   fitness: ["personal trainer", "gym", "fitness studio", "yoga studio", "crossfit"],
   salon: ["hair salon", "barbershop", "nail salon", "beauty salon"],
   bakery: ["bakery", "cake shop", "pastry shop"],
   retail: ["boutique", "retail store", "shop", "fashion store"],
   hospitality: ["hotel", "restaurant", "cafe", "event venue"],
-  professional_services: ["accounting firm", "law firm", "consulting firm", "real estate agency"],
+  professional_services: [
+    "accounting firm",
+    "law firm",
+    "consulting firm",
+    "real estate agency",
+  ],
   other: [],
 };
 
@@ -46,7 +59,6 @@ async function searchGooglePlaces(
   location: string,
   apiKey: string,
 ): Promise<GooglePlaceResult[]> {
-  // Use Places API (New) - Text Search
   const url = "https://places.googleapis.com/v1/places:searchText";
 
   const response = await fetch(url, {
@@ -66,9 +78,7 @@ async function searchGooglePlaces(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(
-      `Google Places API error: ${response.status} ${errorText}`,
-    );
+    throw new Error(`Google Places API error: ${response.status} ${errorText}`);
   }
 
   const data = await response.json();
@@ -96,7 +106,6 @@ export async function runIngestion(): Promise<IngestSummary[]> {
 
   const summaries: IngestSummary[] = [];
 
-  // Fetch active saved searches
   const { data: searches } = await supabase
     .from("zoftware_saved_searches")
     .select("*")
@@ -113,6 +122,7 @@ export async function runIngestion(): Promise<IngestSummary[]> {
     let inserted = 0;
     let duplicates = 0;
     let failed = 0;
+    let linkedinFound = 0;
     let error: string | null = null;
 
     try {
@@ -128,12 +138,14 @@ export async function runIngestion(): Promise<IngestSummary[]> {
 
         for (const place of places) {
           const result = await upsertCompany(supabase, place, search.industry);
-          if (result === "inserted") inserted++;
-          if (result === "duplicate") duplicates++;
-          if (result === "failed") failed++;
+          if (result.status === "inserted") {
+            inserted++;
+            if (result.linkedin) linkedinFound++;
+          }
+          if (result.status === "duplicate") duplicates++;
+          if (result.status === "failed") failed++;
         }
 
-        // Rate limiting: wait 100ms between API calls
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
     } catch (err) {
@@ -156,6 +168,7 @@ export async function runIngestion(): Promise<IngestSummary[]> {
       inserted,
       duplicates,
       failed,
+      linkedin_found: linkedinFound,
       error,
     });
   }
@@ -163,14 +176,61 @@ export async function runIngestion(): Promise<IngestSummary[]> {
   return summaries;
 }
 
+/**
+ * Backfill LinkedIn for companies that already have a website but no linkedin_url.
+ * Safe to run repeatedly; only updates rows where linkedin_url is null.
+ */
+export async function enrichMissingLinkedIn(limit = 40): Promise<{
+  checked: number;
+  updated: number;
+  skipped: number;
+}> {
+  const supabase = createAdminClient();
+
+  const { data: rows } = await supabase
+    .from("zoftware_companies")
+    .select("id, website, linkedin_url")
+    .not("website", "is", null)
+    .is("linkedin_url", null)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  let checked = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  for (const row of rows || []) {
+    checked++;
+    if (!row.website) {
+      skipped++;
+      continue;
+    }
+    const linkedin = await findLinkedInOnWebsite(row.website);
+    if (!linkedin) {
+      skipped++;
+      await new Promise((r) => setTimeout(r, 200));
+      continue;
+    }
+    const { error } = await supabase
+      .from("zoftware_companies")
+      .update({ linkedin_url: linkedin })
+      .eq("id", row.id)
+      .is("linkedin_url", null);
+    if (!error) updated++;
+    else skipped++;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+
+  return { checked, updated, skipped };
+}
+
 async function upsertCompany(
   supabase: ReturnType<typeof createAdminClient>,
   place: GooglePlaceResult,
   industry: Industry | null,
-): Promise<"inserted" | "duplicate" | "failed"> {
+): Promise<{ status: "inserted" | "duplicate" | "failed"; linkedin: boolean }> {
   const normalizedName = normalizeCompanyName(place.name);
 
-  // Check if company already exists (including disapproved ones — prevents duplicates)
   const { data: existing } = await supabase
     .from("zoftware_companies")
     .select("id, disapproved_at")
@@ -178,34 +238,34 @@ async function upsertCompany(
     .single();
 
   if (existing) {
-    // Company already in the system — skip to avoid duplicates.
-    // Disapproved companies stay disapproved; they won't be resurrected by re-ingestion.
-    return "duplicate";
+    return { status: "duplicate", linkedin: false };
+  }
+
+  let linkedinUrl: string | null = null;
+  if (place.website) {
+    linkedinUrl = await findLinkedInOnWebsite(place.website);
   }
 
   const row = {
     name: place.name,
     normalized_name: normalizedName,
     industry,
-    city: "Ottawa", // Default for now, could parse from formatted_address
+    city: "Ottawa",
     state: "Ontario",
     phone: place.formatted_phone_number || null,
     website: place.website || null,
     google_place_id: place.place_id,
-    size: null, // Would need to fetch details separately
-    linkedin_url: null,
+    size: null,
+    linkedin_url: linkedinUrl,
     notes: null,
   };
 
-  const { error: insertError } = await supabase
-    .from("zoftware_companies")
-    .insert(row);
+  const { error: insertError } = await supabase.from("zoftware_companies").insert(row);
 
   if (insertError) {
     console.error(`Failed to insert company ${place.name}:`, insertError.message);
-    return "failed";
+    return { status: "failed", linkedin: false };
   }
 
-  // Leave new companies in triage; the approval flow creates their leads.
-  return "inserted";
+  return { status: "inserted", linkedin: !!linkedinUrl };
 }

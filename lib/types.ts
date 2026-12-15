@@ -19,10 +19,13 @@ export type LeadStage =
   | "unreachable";
 
 export type InteractionType =
+  | "linkedin_sent"
+  | "linkedin_reply"
+  | "email"
+  | "email_reply"
   | "whatsapp_sent"
   | "whatsapp_reply"
   | "call"
-  | "email"
   | "note";
 
 export type MessageStage =
@@ -32,6 +35,8 @@ export type MessageStage =
   | "follow_up_3"
   | "breakup"
   | "re_engagement";
+
+export type OutreachChannel = "linkedin" | "email" | "phone" | "whatsapp";
 
 export interface Company {
   id: string;

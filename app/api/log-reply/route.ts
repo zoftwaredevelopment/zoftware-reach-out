@@ -14,7 +14,10 @@ function parseChatHistory(chat: string): Array<{
   const exportRegex = /^(\d{1,2}\/\d{1,2}\/\d{4},\s*\d{1,2}:\d{2}(?:\s*(?:AM|PM))?)\s*-\s*([^:]+):\s*(.*)$/;
   const simpleRegex = /^([^:]{1,60}):\s*(.*)$/;
   let current: { timestamp: string | null; sender: string | null; content: string } | null = null;
-  const flush = () => { if (current) messages.push(current); current = null; };
+  const flush = () => {
+    if (current) messages.push(current);
+    current = null;
+  };
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
@@ -22,7 +25,7 @@ function parseChatHistory(chat: string): Array<{
     if (exportMatch) {
       flush();
       current = {
-        timestamp: normalizeWhatsAppTimestamp(exportMatch[1]),
+        timestamp: normalizeTimestamp(exportMatch[1]),
         sender: exportMatch[2].trim(),
         content: exportMatch[3].trim(),
       };
@@ -31,7 +34,11 @@ function parseChatHistory(chat: string): Array<{
     const simpleMatch = line.match(simpleRegex);
     if (simpleMatch && !current) {
       flush();
-      current = { timestamp: null, sender: simpleMatch[1].trim(), content: simpleMatch[2].trim() };
+      current = {
+        timestamp: null,
+        sender: simpleMatch[1].trim(),
+        content: simpleMatch[2].trim(),
+      };
       continue;
     }
     if (current) {
@@ -42,7 +49,7 @@ function parseChatHistory(chat: string): Array<{
   return messages;
 }
 
-function normalizeWhatsAppTimestamp(ts: string): string | null {
+function normalizeTimestamp(ts: string): string | null {
   try {
     const parts = ts.split(",");
     if (parts.length < 2) return null;
@@ -62,23 +69,33 @@ function normalizeWhatsAppTimestamp(ts: string): string | null {
     if (ampm === "AM" && hour === 12) hour = 0;
     const date = new Date(year, month - 1, day, hour, minute, 0, 0);
     return date.toISOString();
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export async function POST(request: Request) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await request.json();
-  const { lead_id, reply_content, chat_history, stage = "replied", outreach_method = "whatsapp" } = body as {
+  const {
+    lead_id,
+    reply_content,
+    chat_history,
+    stage = "replied",
+    outreach_method = "linkedin",
+  } = body as {
     lead_id: string;
     reply_content?: string;
     chat_history?: string;
     stage?: "replied" | "meeting" | "disqualified" | "unreachable";
-    outreach_method?: "whatsapp" | "email" | "phone";
+    outreach_method?: "linkedin" | "email" | "phone" | "whatsapp";
   };
 
   if (!lead_id) {
@@ -87,45 +104,62 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
   const now = new Date().toISOString();
-  const interactionTypeMap: Record<string, string> = {
-    whatsapp: "whatsapp_reply",
+
+  const replyTypeMap: Record<string, string> = {
+    linkedin: "linkedin_reply",
     email: "email_reply",
     phone: "call",
+    whatsapp: "whatsapp_reply",
+  };
+  const sentTypeMap: Record<string, string> = {
+    linkedin: "linkedin_sent",
+    email: "email",
+    phone: "call",
+    whatsapp: "whatsapp_sent",
   };
 
-  // --- Single message mode (existing behaviour) ---
+  // --- Single inbound reply ---
   if (reply_content && !chat_history) {
-    const interactionType = outreach_method === "whatsapp" ? "whatsapp_reply" : outreach_method === "email" ? "email_reply" : "call";
+    const interactionType = replyTypeMap[outreach_method] || "linkedin_reply";
     await admin.from("zoftware_interactions").insert({
       lead_id,
       type: interactionType,
       reply_content: reply_content.trim(),
       replied_at: now,
     });
-    await admin.from("zoftware_leads").update({
-      stage,
-      updated_at: now,
-      ...(stage === "replied" ? { last_contacted_at: now } : {}),
-    }).eq("id", lead_id);
+    await admin
+      .from("zoftware_leads")
+      .update({
+        stage,
+        updated_at: now,
+        ...(stage === "replied" ? { last_contacted_at: now, next_follow_up_at: null } : {}),
+      })
+      .eq("id", lead_id);
     return NextResponse.json({ success: true, stage, added: 1 });
   }
 
-  // --- Full chat history mode (new behaviour) ---
+  // --- Full chat / thread history ---
   if (chat_history) {
     const parsed = parseChatHistory(chat_history);
     if (parsed.length === 0) {
-      return NextResponse.json({ error: "No messages could be parsed from the chat history." }, { status: 400 });
+      return NextResponse.json(
+        { error: "No messages could be parsed from the chat history." },
+        { status: 400 }
+      );
     }
 
-    // Deduplicate across all interaction types for this lead
     const { data: existing } = await admin
       .from("zoftware_interactions")
       .select("reply_content, type")
       .eq("lead_id", lead_id);
 
-    const existingContents = new Set((existing ?? []).map((i: any) => i.reply_content?.trim()).filter(Boolean));
+    const existingContents = new Set(
+      (existing ?? []).map((i: any) => i.reply_content?.trim()).filter(Boolean)
+    );
 
     const ownerName = "Mishael";
+    const sentType = sentTypeMap[outreach_method] || "linkedin_sent";
+    const replyType = replyTypeMap[outreach_method] || "linkedin_reply";
 
     const newMessages = parsed.filter((m) => {
       const content = m.content.trim();
@@ -134,15 +168,18 @@ export async function POST(request: Request) {
     });
 
     const insertRows = newMessages.map((m) => {
-      const isFromOwner = m.sender && (m.sender.toLowerCase().includes(ownerName.toLowerCase()) || m.sender.toLowerCase().includes("mishael"));
+      const isFromOwner =
+        m.sender &&
+        (m.sender.toLowerCase().includes(ownerName.toLowerCase()) ||
+          m.sender.toLowerCase().includes("mishael") ||
+          m.sender.toLowerCase() === "you" ||
+          m.sender.toLowerCase() === "me");
       return {
         lead_id,
-        type: isFromOwner ? "whatsapp_sent" : "whatsapp_reply",
+        type: isFromOwner ? sentType : replyType,
         reply_content: m.content,
         replied_at: m.timestamp || now,
-        message_content: isFromOwner
-          ? `WhatsApp message sent to ${m.sender || "contact"}`
-          : `WhatsApp reply received from ${m.sender || "contact"}`,
+        message_content: null as string | null,
       };
     });
 
@@ -155,11 +192,16 @@ export async function POST(request: Request) {
       added = insertRows.length;
     }
 
-    await admin.from("zoftware_leads").update({
-      stage,
-      updated_at: now,
-      ...(stage === "replied" ? { last_contacted_at: now } : {}),
-    }).eq("id", lead_id);
+    await admin
+      .from("zoftware_leads")
+      .update({
+        stage,
+        updated_at: now,
+        ...(stage === "replied"
+          ? { last_contacted_at: now, next_follow_up_at: null }
+          : {}),
+      })
+      .eq("id", lead_id);
 
     return NextResponse.json({
       success: true,
@@ -170,5 +212,8 @@ export async function POST(request: Request) {
     });
   }
 
-  return NextResponse.json({ error: "reply_content or chat_history is required" }, { status: 400 });
+  return NextResponse.json(
+    { error: "reply_content or chat_history is required" },
+    { status: 400 }
+  );
 }

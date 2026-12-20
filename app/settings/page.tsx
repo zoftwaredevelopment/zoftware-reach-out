@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { RunIngestionButton } from "./RunIngestionButton";
+import { ResetNigeriaButton } from "./ResetNigeriaButton";
 
 export default async function SettingsPage() {
   const supabase = await createClient();
@@ -31,16 +32,21 @@ export default async function SettingsPage() {
           <h1 className="text-3xl font-bold text-gray-900">Settings</h1>
           <p className="text-gray-600 mt-1">Configure saved searches and view ingestion history</p>
         </div>
-        <Link
-          href="/"
-          className="text-blue-600 hover:text-blue-800 font-medium"
-        >
+        <Link href="/" className="text-blue-600 hover:text-blue-800 font-medium">
           ← Back to Dashboard
         </Link>
       </div>
 
+      <div className="mb-6 bg-white rounded-lg shadow p-6">
+        <h2 className="text-lg font-semibold text-gray-900 mb-2">Region reset</h2>
+        <p className="text-sm text-gray-600 mb-4">
+          Switch the pipeline to Nigerian (Lagos) leads. Deletes existing Zoftware leads and pulls
+          fresh ones.
+        </p>
+        <ResetNigeriaButton />
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Saved Searches */}
         <div className="bg-white rounded-lg shadow p-6">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold text-gray-900">Saved Searches</h2>
@@ -63,7 +69,7 @@ export default async function SettingsPage() {
                       <div className="text-sm text-gray-600 mt-1">
                         Industry: {search.industry || "All"} • City: {search.city || "All"}
                       </div>
-                      {search.keywords.length > 0 && (
+                      {search.keywords?.length > 0 && (
                         <div className="text-sm text-gray-600">
                           Keywords: {search.keywords.join(", ")}
                         </div>
@@ -87,7 +93,6 @@ export default async function SettingsPage() {
           )}
         </div>
 
-        {/* Ingestion History */}
         <div className="bg-white rounded-lg shadow p-6">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold text-gray-900">Ingestion History</h2>

@@ -72,7 +72,7 @@ async function searchGooglePlaces(
     body: JSON.stringify({
       textQuery: `${query} in ${location}`,
       languageCode: "en",
-      regionCode: "CA",
+      regionCode: "NG",
     }),
   });
 
@@ -126,11 +126,14 @@ export async function runIngestion(): Promise<IngestSummary[]> {
     let error: string | null = null;
 
     try {
-      const searchTerms = search.industry
-        ? INDUSTRY_SEARCH_TERMS[search.industry]
-        : search.keywords;
+      const searchTerms =
+        search.keywords && search.keywords.length > 0
+          ? search.keywords
+          : search.industry
+            ? INDUSTRY_SEARCH_TERMS[search.industry] || [search.industry]
+            : ["company"];
 
-      const location = search.city || "Ottawa, Ontario, Canada";
+      const location = search.city || "Lagos, Nigeria";
 
       for (const term of searchTerms) {
         const places = await searchGooglePlaces(term, location, apiKey);
@@ -176,10 +179,6 @@ export async function runIngestion(): Promise<IngestSummary[]> {
   return summaries;
 }
 
-/**
- * Backfill LinkedIn for companies that already have a website but no linkedin_url.
- * Safe to run repeatedly; only updates rows where linkedin_url is null.
- */
 export async function enrichMissingLinkedIn(limit = 40): Promise<{
   checked: number;
   updated: number;
@@ -246,25 +245,49 @@ async function upsertCompany(
     linkedinUrl = await findLinkedInOnWebsite(place.website);
   }
 
-  const row = {
+  const phone = (place.formatted_phone_number || "").trim() || null;
+  const website = (place.website || "").trim() || null;
+  const unreachable = !phone && !website;
+
+  const row: Record<string, unknown> = {
     name: place.name,
     normalized_name: normalizedName,
     industry,
-    city: "Ottawa",
-    state: "Ontario",
-    phone: place.formatted_phone_number || null,
-    website: place.website || null,
+    city: "Lagos",
+    state: "Lagos",
+    phone,
+    website,
     google_place_id: place.place_id,
     size: null,
     linkedin_url: linkedinUrl,
-    notes: null,
+    notes: unreachable ? "Auto-disapproved: no phone or website" : null,
+    disapproved_at: unreachable ? new Date().toISOString() : null,
   };
 
-  const { error: insertError } = await supabase.from("zoftware_companies").insert(row);
+  const { data: created, error: insertError } = await supabase
+    .from("zoftware_companies")
+    .insert(row)
+    .select("id")
+    .single();
 
-  if (insertError) {
-    console.error(`Failed to insert company ${place.name}:`, insertError.message);
+  if (insertError || !created?.id) {
+    console.error(`Failed to insert company ${place.name}:`, insertError?.message);
     return { status: "failed", linkedin: false };
+  }
+
+  if (unreachable) {
+    return { status: "duplicate", linkedin: false };
+  }
+
+  const { error: leadError } = await supabase.from("zoftware_leads").insert({
+    company_id: created.id,
+    stage: "prospect",
+    source: "google_places",
+  });
+
+  if (leadError) {
+    console.error(`Company inserted but lead failed for ${place.name}:`, leadError.message);
+    return { status: "failed", linkedin: !!linkedinUrl };
   }
 
   return { status: "inserted", linkedin: !!linkedinUrl };

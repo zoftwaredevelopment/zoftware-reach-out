@@ -41,7 +41,7 @@ export default async function FollowUpsPage() {
   const { data: leads } = await supabase
     .from("zoftware_leads")
     .select(
-      "id, stage, next_follow_up_at, zoftware_companies(name, industry, city), zoftware_contacts(name, role)"
+      "id, stage, next_follow_up_at, zoftware_companies(name, industry, city, website), zoftware_contacts(name, role)"
     )
     .neq("stage", "disqualified")
     .neq("stage", "client")
@@ -91,6 +91,9 @@ export default async function FollowUpsPage() {
                     City
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Website
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Stage
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -125,6 +128,24 @@ export default async function FollowUpsPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {lead.zoftware_companies?.city || "—"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {lead.zoftware_companies?.website ? (
+                        <a
+                          href={
+                            lead.zoftware_companies.website.startsWith("http")
+                              ? lead.zoftware_companies.website
+                              : `https://${lead.zoftware_companies.website}`
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#3ecef7] hover:underline break-all"
+                        >
+                          {String(lead.zoftware_companies.website).replace(/^https?:\/\//i, "")}
+                        </a>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span

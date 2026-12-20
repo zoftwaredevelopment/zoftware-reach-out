@@ -11,7 +11,7 @@ export function ResetNigeriaButton() {
 
   const handleReset = async () => {
     const ok = window.confirm(
-      "This deletes ALL current Zoftware leads, companies, and contacts, then pulls fresh Lagos/Nigeria leads. Continue?"
+      "Delete ALL Zoftware leads, companies, contacts, messages, and follow-ups, then pull fresh Lagos/Nigeria leads?"
     );
     if (!ok) return;
 
@@ -26,7 +26,7 @@ export function ResetNigeriaButton() {
         throw new Error(data.error || `Failed (${res.status})`);
       }
       if (data.ingestError) {
-        setError(`Cleared, but ingest had an issue: ${data.ingestError}`);
+        setError(`Cleared pipeline (including follow-ups), but ingest had an issue: ${data.ingestError}`);
       } else {
         const inserted = Array.isArray(data.summaries)
           ? data.summaries.reduce(
@@ -35,7 +35,7 @@ export function ResetNigeriaButton() {
             )
           : 0;
         setResult(
-          `Done. Region: ${data.region || "Nigeria / Lagos"}. New leads inserted: ${inserted}.`
+          `Cleared leads + follow-ups. Region: Nigeria / Lagos. New leads: ${inserted}.`
         );
       }
       router.refresh();
@@ -47,20 +47,20 @@ export function ResetNigeriaButton() {
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 max-w-sm">
       <button
         type="button"
         onClick={handleReset}
         disabled={loading}
-        className="px-4 py-2 bg-[#0e96bc] text-white rounded-lg hover:bg-[#0d7696] disabled:opacity-50 text-sm font-medium"
+        className="w-full sm:w-auto px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 text-sm font-semibold shadow"
       >
         {loading ? "Clearing & ingesting…" : "Reset → Nigeria leads"}
       </button>
       <p className="text-xs text-gray-500">
-        Wipes the pipeline and runs Google Places for Lagos. Works on phone — no console.
+        Wipes leads, follow-ups, companies, contacts, then runs Lagos ingest. Phone-friendly.
       </p>
-      {error && <p className="text-sm text-red-400">{error}</p>}
-      {result && <p className="text-sm text-[#7deb7d]">{result}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {result && <p className="text-sm text-green-600">{result}</p>}
     </div>
   );
 }

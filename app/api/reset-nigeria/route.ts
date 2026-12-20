@@ -6,7 +6,10 @@ import { runIngestion } from "@/lib/ingestion/google-places";
 export const maxDuration = 120;
 export const dynamic = "force-dynamic";
 
-/** Authenticated: wipe zoftware pipeline, seed Lagos searches, run ingest. */
+/**
+ * Authenticated: wipe entire zoftware pipeline (leads + follow-ups + history),
+ * seed Lagos searches, run Google Places ingest.
+ */
 export async function POST() {
   const supabase = await createClient();
   const {
@@ -19,12 +22,31 @@ export async function POST() {
 
   const admin = createAdminClient();
 
-  await admin.from("zoftware_interactions").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-  await admin.from("zoftware_messages").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-  await admin.from("zoftware_leads").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-  await admin.from("zoftware_contacts").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-  await admin.from("zoftware_companies").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  // Full wipe — follow-ups live on leads (next_follow_up_at) + interactions
+  const tables = [
+    "zoftware_interactions",
+    "zoftware_messages",
+    "zoftware_leads",
+    "zoftware_contacts",
+    "zoftware_companies",
+    "zoftware_ingestion_runs",
+  ] as const;
 
+  for (const table of tables) {
+    const { error } = await admin
+      .from(table)
+      .delete()
+      .neq("id", "00000000-0000-0000-0000-000000000000");
+    if (error) {
+      console.error(`reset-nigeria: failed clearing ${table}:`, error.message);
+      return NextResponse.json(
+        { error: `Failed clearing ${table}: ${error.message}` },
+        { status: 500 }
+      );
+    }
+  }
+
+  // Deactivate non-Nigeria searches
   await admin
     .from("zoftware_saved_searches")
     .update({ is_active: false })
@@ -92,6 +114,7 @@ export async function POST() {
   return NextResponse.json({
     success: true,
     cleared: true,
+    clearedFollowUps: true,
     region: "Nigeria / Lagos",
     summaries,
     ingestError,

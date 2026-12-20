@@ -1,8 +1,20 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { ResetNigeriaButton } from "./settings/ResetNigeriaButton";
 
 export const dynamic = "force-dynamic";
+
+function eventTime(row: {
+  sent_at?: string | null;
+  replied_at?: string | null;
+  created_at?: string | null;
+}): Date | null {
+  const raw = row.sent_at || row.replied_at || row.created_at;
+  if (!raw) return null;
+  const d = new Date(raw);
+  return isNaN(d.getTime()) ? null : d;
+}
 
 export default async function Dashboard() {
   const supabase = await createClient();
@@ -18,11 +30,6 @@ export default async function Dashboard() {
     .from("zoftware_leads")
     .select("*", { count: "exact", head: true });
 
-  const { count: contactedLeads } = await supabase
-    .from("zoftware_leads")
-    .select("*", { count: "exact", head: true })
-    .eq("stage", "contacted");
-
   const { count: repliedLeads } = await supabase
     .from("zoftware_leads")
     .select("*", { count: "exact", head: true })
@@ -33,229 +40,125 @@ export default async function Dashboard() {
     .select("*", { count: "exact", head: true })
     .eq("stage", "meeting");
 
-  const replyRate =
-    totalLeads && contactedLeads
-      ? Math.round((repliedLeads! / contactedLeads!) * 100)
-      : 0;
-  const meetingRate = repliedLeads
-    ? Math.round((meetingLeads! / repliedLeads!) * 100)
-    : 0;
+  const replyRate = totalLeads ? Math.round((repliedLeads! / totalLeads) * 100) : 0;
+  const meetingRate = repliedLeads ? Math.round((meetingLeads! / repliedLeads!) * 100) : 0;
 
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
-  const { count: messagesToday } = await supabase
-    .from("zoftware_interactions")
-    .select("*", { count: "exact", head: true })
-    .in("type", ["whatsapp_sent", "email", "call"])
-    .gte("sent_at", startOfToday.toISOString());
 
   const startOfWeek = new Date();
   startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
   startOfWeek.setHours(0, 0, 0, 0);
-  const { count: messagesThisWeek } = await supabase
-    .from("zoftware_interactions")
-    .select("*", { count: "exact", head: true })
-    .in("type", ["whatsapp_sent", "email", "call"])
-    .gte("sent_at", startOfWeek.toISOString());
 
-  const { count: totalMessagesSent } = await supabase
+  const { data: outboundRows } = await supabase
     .from("zoftware_interactions")
-    .select("*", { count: "exact", head: true })
+    .select("id, type, notes, sent_at, replied_at, created_at, lead_id")
     .in("type", ["whatsapp_sent", "email", "call"]);
 
-  const { count: repliesToday } = await supabase
+  const { data: replyRows } = await supabase
     .from("zoftware_interactions")
-    .select("*", { count: "exact", head: true })
-    .in("type", ["whatsapp_reply", "email_reply"])
-    .gte("replied_at", startOfToday.toISOString());
+    .select("id, type, notes, sent_at, replied_at, created_at")
+    .eq("type", "whatsapp_reply");
 
-  const { count: followUpsToday } = await supabase
+  const { data: clientEmailRows } = await supabase
     .from("zoftware_interactions")
-    .select("*", { count: "exact", head: true })
-    .eq("notes", "follow_up_confirmed")
-    .gte("sent_at", startOfToday.toISOString());
+    .select("id, type, notes, sent_at, replied_at, created_at")
+    .eq("notes", "email_client_paste");
 
-  const { count: followUpsThisWeek } = await supabase
-    .from("zoftware_interactions")
-    .select("*", { count: "exact", head: true })
-    .eq("notes", "follow_up_confirmed")
-    .gte("sent_at", startOfWeek.toISOString());
+  const outbound = (outboundRows || []).filter(
+    (r) => r.notes !== "follow_up_confirmed" && r.lead_id
+  );
 
-  const { count: followUpsTotal } = await supabase
-    .from("zoftware_interactions")
-    .select("*", { count: "exact", head: true })
-    .eq("notes", "follow_up_confirmed");
+  const uniqueCompaniesSince = (since: Date) => {
+    const ids = new Set<string>();
+    for (const r of outbound) {
+      const t = eventTime(r);
+      if (t && t >= since) ids.add(r.lead_id as string);
+    }
+    return ids.size;
+  };
 
-  const today = new Date().toISOString().split("T")[0];
-  const { data: followUps } = await supabase
-    .from("zoftware_leads")
-    .select("*, zoftware_companies(name)")
-    .lte("next_follow_up_at", today)
-    .order("next_follow_up_at", { ascending: true })
-    .limit(10);
+  const companiesToday = uniqueCompaniesSince(startOfToday);
+  const companiesThisWeek = uniqueCompaniesSince(startOfWeek);
 
-  const card =
-    "rounded-xl border border-[rgba(62,206,247,0.12)] bg-[#161622] p-5 flex flex-col justify-between min-h-[100px]";
+  const replies = [...(replyRows || []), ...(clientEmailRows || [])];
+  const repliesToday = replies.filter((r) => {
+    const t = eventTime(r);
+    return t != null && t >= startOfToday;
+  }).length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-8">
-      <div className="mb-8">
-        <h1 className="text-2xl sm:text-3xl font-bold text-white">Dashboard</h1>
-        <p className="text-slate-400 mt-1 text-sm sm:text-base">
-          Outreach overview for Zoftware Development
-        </p>
+    <div className="max-w-7xl mx-auto p-8">
+      <div className="mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-gray-600 mt-1">Welcome back! Here's your outreach overview.</p>
+        </div>
+        <ResetNigeriaButton />
       </div>
 
-      {/* Pipeline — 4 equal */}
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
-        Pipeline
-      </h2>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8">
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">Total leads</div>
-          <div className="text-2xl sm:text-3xl font-bold text-white">{totalLeads || 0}</div>
+      {/* Same structure as Larkspur: 3-col grid, 6 cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="text-sm text-gray-600 mb-1">Total Leads</div>
+          <div className="text-3xl font-bold text-gray-900">{totalLeads || 0}</div>
         </div>
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">Contacted</div>
-          <div className="text-2xl sm:text-3xl font-bold text-[#3ecef7]">
-            {contactedLeads || 0}
-          </div>
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="text-sm text-gray-600 mb-1">Companies Messaged Today</div>
+          <div className="text-3xl font-bold text-blue-600">{companiesToday}</div>
+          <p className="text-xs text-gray-400 mt-1">Unique companies (1 per company)</p>
         </div>
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">Reply rate</div>
-          <div className="text-2xl sm:text-3xl font-bold text-[#7deb7d]">{replyRate}%</div>
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="text-sm text-gray-600 mb-1">Companies Messaged This Week</div>
+          <div className="text-3xl font-bold text-indigo-600">{companiesThisWeek}</div>
+          <p className="text-xs text-gray-400 mt-1">Unique companies (1 per company)</p>
         </div>
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">Meeting rate</div>
-          <div className="text-2xl sm:text-3xl font-bold text-[#aeeaf7]">{meetingRate}%</div>
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="text-sm text-gray-600 mb-1">Reply Rate</div>
+          <div className="text-3xl font-bold text-green-600">{replyRate}%</div>
         </div>
-      </div>
-
-      {/* Activity — 4 equal */}
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
-        Activity
-      </h2>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8">
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">Messages today</div>
-          <div className="text-2xl sm:text-3xl font-bold text-[#3ecef7]">
-            {messagesToday || 0}
-          </div>
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="text-sm text-gray-600 mb-1">Meeting Rate</div>
+          <div className="text-3xl font-bold text-purple-600">{meetingRate}%</div>
+          <p className="text-xs text-gray-400 mt-1">Stage set to met on Leads table</p>
         </div>
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">Messages this week</div>
-          <div className="text-2xl sm:text-3xl font-bold text-white">
-            {messagesThisWeek || 0}
-          </div>
-        </div>
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">Total messages</div>
-          <div className="text-2xl sm:text-3xl font-bold text-white">
-            {totalMessagesSent || 0}
-          </div>
-        </div>
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">Replies today</div>
-          <div className="text-2xl sm:text-3xl font-bold text-[#7deb7d]">
-            {repliesToday || 0}
-          </div>
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="text-sm text-gray-600 mb-1">Replies Today</div>
+          <div className="text-3xl font-bold text-emerald-600">{repliesToday}</div>
         </div>
       </div>
 
-      {/* Follow-ups — 3 equal full width */}
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
-        Follow-ups sent
-      </h2>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-10">
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">Today</div>
-          <div className="text-2xl sm:text-3xl font-bold text-amber-400">
-            {followUpsToday || 0}
-          </div>
-        </div>
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">This week</div>
-          <div className="text-2xl sm:text-3xl font-bold text-orange-400">
-            {followUpsThisWeek || 0}
-          </div>
-        </div>
-        <div className={card}>
-          <div className="text-xs sm:text-sm text-slate-400 mb-1">All time</div>
-          <div className="text-2xl sm:text-3xl font-bold text-white">
-            {followUpsTotal || 0}
-          </div>
-        </div>
+      {/* Same as Larkspur: 4 equal action cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <Link
+          href="/leads"
+          className="bg-white rounded-lg shadow p-6 hover:shadow-lg transition-shadow"
+        >
+          <h3 className="font-semibold text-gray-900 mb-2">View All Leads</h3>
+          <p className="text-sm text-gray-600">Prospects first — fresh outreach pile</p>
+        </Link>
+        <Link
+          href="/activity"
+          className="bg-white rounded-lg shadow p-6 hover:shadow-lg transition-shadow border border-blue-100"
+        >
+          <h3 className="font-semibold text-gray-900 mb-2">Outreach calendar</h3>
+          <p className="text-sm text-gray-600">Daily unique companies contacted</p>
+        </Link>
+        <Link
+          href="/follow-ups"
+          className="bg-white rounded-lg shadow p-6 hover:shadow-lg transition-shadow border border-amber-100"
+        >
+          <h3 className="font-semibold text-gray-900 mb-2">Follow-ups</h3>
+          <p className="text-sm text-gray-600">Due outreach — shortcuts</p>
+        </Link>
+        <Link
+          href="/settings"
+          className="bg-white rounded-lg shadow p-6 hover:shadow-lg transition-shadow"
+        >
+          <h3 className="font-semibold text-gray-900 mb-2">Settings</h3>
+          <p className="text-sm text-gray-600">Searches, ingest, Nigeria reset</p>
+        </Link>
       </div>
-
-      {/* Quick actions — 5 links, balanced */}
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
-        Quick actions
-      </h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-10">
-        {[
-          {
-            href: "/leads",
-            title: "Leads",
-            desc: "Pipeline",
-          },
-          {
-            href: "/follow-ups",
-            title: "Follow-ups",
-            desc: "Due outreach",
-          },
-          {
-            href: "/activity",
-            title: "Calendar",
-            desc: "Daily sends",
-          },
-          {
-            href: "/companies-to-approve",
-            title: "Triage",
-            desc: "Approve companies",
-          },
-          {
-            href: "/settings",
-            title: "Settings",
-            desc: "Searches & ingest",
-          },
-        ].map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="rounded-xl border border-[rgba(62,206,247,0.12)] bg-[#161622] p-4 hover:border-[#3ecef7]/40 hover:bg-[#1a1a28] transition-colors"
-          >
-            <h3 className="font-semibold text-white text-sm">{item.title}</h3>
-            <p className="text-xs text-slate-400 mt-1">{item.desc}</p>
-          </Link>
-        ))}
-      </div>
-
-      {followUps && followUps.length > 0 && (
-        <div className="rounded-xl border border-[rgba(62,206,247,0.12)] bg-[#161622] p-5 sm:p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Follow-ups due</h2>
-          <div className="space-y-2">
-            {followUps.map((lead: any) => (
-              <div
-                key={lead.id}
-                className="flex items-center justify-between gap-3 p-3 rounded-lg bg-white/5"
-              >
-                <div className="min-w-0">
-                  <div className="font-medium text-white truncate">
-                    {lead.zoftware_companies?.name}
-                  </div>
-                  <div className="text-xs text-slate-400">Stage: {lead.stage}</div>
-                </div>
-                <Link
-                  href={`/leads/${lead.id}`}
-                  className="shrink-0 text-[#3ecef7] text-sm font-medium"
-                >
-                  View →
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

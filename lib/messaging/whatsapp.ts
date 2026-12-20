@@ -5,20 +5,22 @@ export function normalizeWhatsAppNumber(phone: string): string | null {
     digits = digits.slice(2);
   }
 
-  // North American (Canada / US) national format is 10 digits.
-  // Google Places and local sources often return these without the country code.
-  // Prepend 1 so wa.me receives a proper E.164-style number without +.
-  if (digits.length === 10 && /^[2-9]\d{9}$/.test(digits)) {
+  // Nigerian national: 0 + 10 digits (e.g. 0803...) → 234...
+  if (digits.startsWith("0") && digits.length === 11) {
+    digits = `234${digits.slice(1)}`;
+  } else if (digits.length === 10 && /^[789]\d{9}$/.test(digits)) {
+    digits = `234${digits}`;
+  } else if (digits.startsWith("234") && digits.length >= 12) {
+    // already international NG
+  } else if (digits.length === 10 && /^[2-9]\d{9}$/.test(digits)) {
+    // North American 10-digit
     digits = `1${digits}`;
   } else if (digits.startsWith("1") && digits.length === 11) {
-    // already international NANP
+    // already NANP
   } else if (digits.startsWith("01") && digits.length === 12) {
-    // occasional leading zero on international
     digits = digits.slice(1);
   }
 
-  // Accept any other well-formed international number (7–15 digits after country code).
-  // Do not force Nigerian 234 — this app reaches foreign (primarily Canadian) businesses.
   if (!/^[1-9]\d{7,14}$/.test(digits)) {
     return null;
   }

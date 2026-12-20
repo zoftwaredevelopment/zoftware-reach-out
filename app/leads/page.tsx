@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { StageSelect } from "./StageSelect";
+import { LeadRowActions } from "./LeadRowActions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function LeadsPage({
   const { data: allLeads } = await supabase
     .from("zoftware_leads")
     .select(
-      "*, zoftware_companies(name, industry, city, website), zoftware_contacts(name, role, phone)"
+      "*, zoftware_companies(name, industry, city, website, phone, email), zoftware_contacts(name, role, phone, email)"
     )
     .neq("stage", "disqualified")
     .order("updated_at", { ascending: false });
@@ -91,15 +92,15 @@ export default async function LeadsPage({
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Leads</h1>
           <p className="text-gray-600 mt-1">
-            {freshLeads.length} fresh leads in your pipeline
+            {freshLeads.length} lead{freshLeads.length === 1 ? "" : "s"} in pipeline
           </p>
         </div>
-        <div className="flex gap-3 flex-wrap">
+        <div className="flex gap-2 flex-wrap">
           <Link
             href="/follow-ups"
             className="px-4 py-2 bg-amber-100 text-amber-900 rounded hover:bg-amber-200 text-sm font-medium border border-amber-200"
           >
-            ⚠ Follow-ups
+            Follow-ups
           </Link>
           <Link href="/" className="text-blue-600 hover:text-blue-800 font-medium">
             ← Dashboard
@@ -107,11 +108,10 @@ export default async function LeadsPage({
         </div>
       </div>
 
-      <form method="get" className="bg-white rounded-lg shadow p-4 mb-6 grid grid-cols-1 md:grid-cols-4 gap-3">
-        <div>
+      <form className="mb-6 flex flex-wrap gap-3 items-end">
+        <div className="flex-1 min-w-[180px]">
           <label className="block text-xs text-gray-500 mb-1">Search</label>
           <input
-            type="text"
             name="search"
             defaultValue={params.search || ""}
             placeholder="Company, contact, city…"
@@ -123,12 +123,12 @@ export default async function LeadsPage({
           <select
             name="stage"
             defaultValue={stageFilter}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+            className="px-3 py-2 border border-gray-300 rounded-md text-sm"
           >
-            <option value="">All stages</option>
+            <option value="">All</option>
             {allStages.map((s) => (
               <option key={s} value={s}>
-                {s === "meeting" ? "met" : s}
+                {s}
               </option>
             ))}
           </select>
@@ -138,40 +138,32 @@ export default async function LeadsPage({
           <select
             name="industry"
             defaultValue={industryFilter}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+            className="px-3 py-2 border border-gray-300 rounded-md text-sm"
           >
-            <option value="">All industries</option>
+            <option value="">All</option>
             {allIndustries.map((ind) => (
-              <option key={ind as string} value={ind as string}>
-                {ind as string}
+              <option key={ind} value={ind}>
+                {ind}
               </option>
             ))}
           </select>
         </div>
-        <div className="flex items-end gap-2">
-          <button
-            type="submit"
-            className="px-4 py-2 bg-blue-600 text-white rounded text-sm font-medium hover:bg-blue-700"
-          >
-            Filter
-          </button>
-          <Link
-            href="/leads"
-            className="px-4 py-2 bg-gray-100 text-gray-700 rounded text-sm font-medium hover:bg-gray-200"
-          >
-            Clear
-          </Link>
-        </div>
+        <button
+          type="submit"
+          className="px-4 py-2 bg-blue-600 text-white rounded text-sm font-medium hover:bg-blue-700"
+        >
+          Filter
+        </button>
+        <Link href="/leads" className="text-sm text-gray-500 hover:text-gray-800 px-2 py-2">
+          Clear
+        </Link>
       </form>
 
-      {!freshLeads || freshLeads.length === 0 ? (
+      {freshLeads.length === 0 ? (
         <div className="bg-white rounded-lg shadow p-12 text-center">
-          <p className="text-gray-600 mb-4">No fresh leads match your filters</p>
-          <Link
-            href="/companies-to-approve"
-            className="text-blue-600 hover:text-blue-800 font-medium"
-          >
-            Approve Companies →
+          <p className="text-gray-600 mb-4">No leads match these filters</p>
+          <Link href="/companies-to-approve" className="text-blue-600 hover:text-blue-800 font-medium">
+            Review triage →
           </Link>
         </div>
       ) : (
@@ -199,7 +191,7 @@ export default async function LeadsPage({
                     Last contact
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    
+                    Actions
                   </th>
                 </tr>
               </thead>
@@ -207,9 +199,12 @@ export default async function LeadsPage({
                 {freshLeads.map((lead: any) => (
                   <tr key={lead.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900">
-                        {lead.zoftware_companies?.name}
-                      </div>
+                      <Link
+                        href={`/leads/${lead.id}`}
+                        className="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                      >
+                        {lead.zoftware_companies?.name || "—"}
+                      </Link>
                       <div className="text-sm text-gray-500">
                         {lead.zoftware_companies?.city}
                       </div>
@@ -228,12 +223,16 @@ export default async function LeadsPage({
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {lead.zoftware_companies?.website ? (
                         <a
-                          href={lead.zoftware_companies.website}
+                          href={
+                            lead.zoftware_companies.website.startsWith("http")
+                              ? lead.zoftware_companies.website
+                              : `https://${lead.zoftware_companies.website}`
+                          }
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-blue-600 hover:underline"
                         >
-                          {lead.zoftware_companies.website}
+                          {String(lead.zoftware_companies.website).replace(/^https?:\/\//i, "")}
                         </a>
                       ) : (
                         "—"
@@ -246,12 +245,19 @@ export default async function LeadsPage({
                       {formatDate(lead.last_contacted_at)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <Link
-                        href={`/leads/${lead.id}`}
-                        className="text-blue-600 hover:text-blue-900"
-                      >
-                        View
-                      </Link>
+                      <LeadRowActions
+                        leadId={lead.id}
+                        phone={
+                          lead.zoftware_contacts?.phone ||
+                          lead.zoftware_companies?.phone
+                        }
+                        email={
+                          lead.zoftware_contacts?.email ||
+                          lead.zoftware_companies?.email
+                        }
+                        companyName={lead.zoftware_companies?.name}
+                        contactName={lead.zoftware_contacts?.name}
+                      />
                     </td>
                   </tr>
                 ))}

@@ -1,1 +1,112 @@
 @import "tailwindcss";
+
+/*
+ * Zoftware Development brand tokens
+ * From zoftwaredevelopment.com: deep navy #0a0a12, cyan #3ecef7, green #7deb7d / #5bc95b
+ */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-zd-50: #f0fbfd;
+  --color-zd-100: #d6f5fb;
+  --color-zd-200: #aeeaf7;
+  --color-zd-300: #3ecef7;
+  --color-zd-400: #1ab8e0;
+  --color-zd-500: #0e96bc;
+  --color-zd-600: #0d7696;
+  --color-zd-700: #115f79;
+  --color-zd-800: #164e64;
+  --color-zd-900: #0a0a12;
+
+  --color-zd-green: #7deb7d;
+  --color-zd-green-deep: #5bc95b;
+}
+
+:root {
+  --zd-bg: #0a0a12;
+  --zd-surface: #12121c;
+  --zd-card: #161622;
+  --zd-border: rgba(62, 206, 247, 0.12);
+  --zd-cyan: #3ecef7;
+  --zd-green: #7deb7d;
+  --zd-text: #f8fafc;
+  --zd-muted: #94a3b8;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--zd-text);
+  background:
+    radial-gradient(1000px 500px at 15% -10%, rgba(62, 206, 247, 0.12), transparent 55%),
+    radial-gradient(800px 400px at 100% 0%, rgba(125, 235, 125, 0.08), transparent 50%),
+    var(--zd-bg);
+}
+
+.zd-card {
+  background: var(--zd-card);
+  border: 1px solid var(--zd-border);
+  border-radius: 0.75rem;
+}
+
+a {
+  text-underline-offset: 2px;
+}
+
+.bg-blue-600 {
+  background-color: #0e96bc !important;
+}
+.bg-blue-600:hover,
+.hover\:bg-blue-700:hover {
+  background-color: #0d7696 !important;
+}
+.text-blue-600,
+.text-blue-700,
+.text-blue-800 {
+  color: #3ecef7 !important;
+}
+.hover\:text-blue-800:hover,
+.hover\:text-blue-900:hover {
+  color: #aeeaf7 !important;
+}
+.bg-blue-50 {
+  background-color: rgba(62, 206, 247, 0.08) !important;
+}
+.bg-white {
+  background-color: var(--zd-card) !important;
+}
+.text-gray-900 {
+  color: #f1f5f9 !important;
+}
+.text-gray-800 {
+  color: #e2e8f0 !important;
+}
+.text-gray-700 {
+  color: #cbd5e1 !important;
+}
+.text-gray-600 {
+  color: #94a3b8 !important;
+}
+.text-gray-500 {
+  color: #94a3b8 !important;
+}
+.border-gray-200,
+.border-gray-100 {
+  border-color: var(--zd-border) !important;
+}
+.bg-gray-50 {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+}
+.hover\:bg-gray-50:hover {
+  background-color: rgba(62, 206, 247, 0.06) !important;
+}
+.bg-amber-50 {
+  background-color: rgba(125, 235, 125, 0.06) !important;
+}
+.hover\:bg-amber-50:hover {
+  background-color: rgba(125, 235, 125, 0.1) !important;
+}

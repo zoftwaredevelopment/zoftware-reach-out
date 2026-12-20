@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { ConditionalBrandChrome } from "@/components/ConditionalBrandChrome";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Zoftware Development Reach Out",
-  description: "Website & online store outreach CRM for Ottawa service businesses",
+  title: "Zoftware Reach Out",
+  description: "Outreach CRM for Nigerian service businesses — websites & online stores",
 };
 
 export default function RootLayout({
@@ -16,8 +17,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={inter.className}>
-        <div className="min-h-screen bg-gray-50">
+      <body className={`${inter.className} antialiased`}>
+        <div className="min-h-screen">
+          <ConditionalBrandChrome />
           {children}
         </div>
       </body>

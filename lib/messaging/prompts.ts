@@ -32,13 +32,13 @@ export function buildMessagePrompt(
     ? `\nPrevious conversation:\nThe lead replied: "${conversationHistory}"\nUse their actual response to craft a relevant, personalized reply. Do not ignore what they said.\n`
     : "";
 
-  return `Generate a LinkedIn outreach message for ${contactName} (${contactRole}) at ${company.name}, a ${industry} business in ${company.city || "Ottawa"}.
+  return `Generate a LinkedIn outreach message for ${contactName} (${contactRole}) at ${company.name}, a ${industry} business in ${company.city || "Lagos"}.
 
 Stage: ${stage}
 Context: ${stageContext[stage]}
 ${historySection}Requirements:
 - Primary channel is LinkedIn (connection request note or direct message). Keep under 280 characters when possible; hard max 400.
-- Friendly, professional Canadian English
+- Friendly, professional Nigerian English
 - Reference their industry (${industry}) for tone only
 - Always say "Zoftware Development" — never "Zoftware Development Resourcing"
 - Introduce as "Mishael" from Zoftware Development in the body — no "-Mishael" sign-off
@@ -46,7 +46,7 @@ ${historySection}Requirements:
 - Clear low-pressure CTA (e.g. free 20-minute scoping call or homepage concept)
 - Avoid "I hope this message finds you well"
 - Do NOT invent claims about their team, growth, or open projects
-- Do NOT use "[industry] businesses like [X]" — prefer "Ottawa businesses" if needed
+- Do NOT use "[industry] businesses like [X]" — prefer "Lagos businesses" if needed
 - Company name exactly as given
 - No phone-number templates; this is not WhatsApp
 
@@ -57,7 +57,7 @@ export function buildEmailPrompt(company: Company, contact: Contact | null): str
   const contactName = contact?.name || "there";
   const industry = company.industry || "business";
 
-  return `Write an initial outreach email to ${contactName} at ${company.name}, a ${industry} business in ${company.city || "Ottawa"}.
+  return `Write an initial outreach email to ${contactName} at ${company.name}, a ${industry} business in ${company.city || "Lagos"}.
 
 Requirements:
 - Subject: clear, natural, under 70 characters, no clickbait
@@ -67,7 +67,7 @@ Requirements:
 - Industry is context only — do not claim existing clients in that industry
 - Do not invent growth, vacancies, or case studies
 - Company name exactly as supplied
-- Canadian English
+- Nigerian English
 - End with a simple sign-off, then "Mishael" on one line and "Zoftware Development" on the next
 
 Return JSON: { "subject": "email subject", "body": "plain text email body" }`;

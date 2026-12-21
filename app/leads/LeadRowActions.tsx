@@ -13,6 +13,7 @@ export function LeadRowActions({
   companyName,
   contactName,
   messageStage = "initial",
+  onSentConfirmed,
 }: {
   leadId: string;
   phone?: string | null;
@@ -20,6 +21,8 @@ export function LeadRowActions({
   companyName?: string | null;
   contactName?: string | null;
   messageStage?: "initial" | "follow_up_1" | "follow_up_2" | "follow_up_3";
+  /** Called after user hits Good? and send is logged */
+  onSentConfirmed?: () => void;
 }) {
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +123,7 @@ export function LeadRowActions({
   };
 
   return (
-    <div className="space-y-2 min-w-[160px]" onClick={(e) => e.stopPropagation()}>
+    <div className="space-y-2 min-w-[140px]" onClick={(e) => e.stopPropagation()}>
       <div className="flex flex-wrap items-center gap-2 justify-end">
         {phoneTrim ? (
           <button
@@ -133,7 +136,7 @@ export function LeadRowActions({
             {preparing ? "…" : "WhatsApp"}
           </button>
         ) : (
-          <span className="text-xs text-gray-400">No phone</span>
+          <span className="text-xs text-slate-500">No phone</span>
         )}
         {emailTrim ? (
           <button
@@ -148,20 +151,23 @@ export function LeadRowActions({
         ) : (
           <Link
             href={`/leads/${leadId}`}
-            className="px-2.5 py-1 text-xs font-medium rounded border border-purple-300 text-purple-300 hover:bg-purple-500/10"
+            className="px-2.5 py-1 text-xs font-medium rounded border border-purple-400/50 text-purple-300 hover:bg-purple-500/10"
             title="No email on file — open lead to add one"
           >
             Add email
           </Link>
         )}
       </div>
-      {error && <p className="text-xs text-red-500 max-w-[220px] text-right">{error}</p>}
+      {error && <p className="text-xs text-red-400 max-w-[220px] text-right">{error}</p>}
       {pending && (
         <SendConfirmBar
           leadId={leadId}
           channel={pending.channel}
           messageText={pending.text}
-          onDone={() => setPending(null)}
+          onDone={() => {
+            setPending(null);
+            onSentConfirmed?.();
+          }}
           onDismiss={() => setPending(null)}
         />
       )}

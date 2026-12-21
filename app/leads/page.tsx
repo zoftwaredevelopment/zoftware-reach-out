@@ -83,8 +83,6 @@ export default async function LeadsPage({
     return true;
   });
 
-  // Show every non-disqualified lead (follow-ups page is separate).
-  // Optional stage filter still works via the dropdown.
   const visibleLeads = leads;
 
   const allIndustries = [
@@ -98,11 +96,11 @@ export default async function LeadsPage({
   const allStages = [...new Set((allLeads || []).map((l: any) => l.stage))].sort();
 
   return (
-    <div className="max-w-7xl mx-auto p-8">
-      <div className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 sm:py-8">
+      <div className="mb-6 sm:mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Leads</h1>
-          <p className="text-gray-600 mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Leads</h1>
+          <p className="text-gray-600 mt-1 text-sm sm:text-base">
             {visibleLeads.length} lead{visibleLeads.length === 1 ? "" : "s"} in pipeline
             {leadsError ? (
               <span className="text-red-500"> — query error: {leadsError.message}</span>
@@ -116,20 +114,20 @@ export default async function LeadsPage({
           >
             Follow-ups
           </Link>
-          <Link href="/" className="text-blue-600 hover:text-blue-800 font-medium">
+          <Link href="/" className="text-blue-600 hover:text-blue-800 font-medium text-sm py-2">
             ← Dashboard
           </Link>
         </div>
       </div>
 
-      <form className="mb-6 flex flex-wrap gap-3 items-end">
-        <div className="flex-1 min-w-[180px]">
+      <form className="mb-6 grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-3 items-end">
+        <div className="sm:col-span-2 lg:flex-1 lg:min-w-[180px]">
           <label className="block text-xs text-gray-500 mb-1">Search</label>
           <input
             name="search"
             defaultValue={params.search || ""}
             placeholder="Company, contact, city…"
-            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-transparent"
           />
         </div>
         <div>
@@ -137,7 +135,7 @@ export default async function LeadsPage({
           <select
             name="stage"
             defaultValue={stageFilter}
-            className="px-3 py-2 border border-gray-300 rounded-md text-sm"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-transparent"
           >
             <option value="">All</option>
             {allStages.map((s) => (
@@ -152,7 +150,7 @@ export default async function LeadsPage({
           <select
             name="industry"
             defaultValue={industryFilter}
-            className="px-3 py-2 border border-gray-300 rounded-md text-sm"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-transparent"
           >
             <option value="">All</option>
             {allIndustries.map((ind) => (
@@ -162,15 +160,17 @@ export default async function LeadsPage({
             ))}
           </select>
         </div>
-        <button
-          type="submit"
-          className="px-4 py-2 bg-blue-600 text-white rounded text-sm font-medium hover:bg-blue-700"
-        >
-          Filter
-        </button>
-        <Link href="/leads" className="text-sm text-gray-500 hover:text-gray-800 px-2 py-2">
-          Clear
-        </Link>
+        <div className="flex gap-2 items-center">
+          <button
+            type="submit"
+            className="px-4 py-2 bg-blue-600 text-white rounded text-sm font-medium hover:bg-blue-700"
+          >
+            Filter
+          </button>
+          <Link href="/leads" className="text-sm text-gray-500 hover:text-gray-800 px-2 py-2">
+            Clear
+          </Link>
+        </div>
       </form>
 
       {visibleLeads.length === 0 ? (
@@ -181,96 +181,165 @@ export default async function LeadsPage({
           </Link>
         </div>
       ) : (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Company
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Contact
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Industry
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Website
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Stage
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Last contact
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {visibleLeads.map((lead: any) => {
-                  const company = firstRel(lead.zoftware_companies);
-                  const contact = firstRel(lead.zoftware_contacts);
-                  return (
-                    <tr key={lead.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <Link
-                          href={`/leads/${lead.id}`}
-                          className="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline"
-                        >
-                          {company?.name || "—"}
-                        </Link>
-                        <div className="text-sm text-gray-500">{company?.city}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">{contact?.name || "—"}</div>
-                        <div className="text-sm text-gray-500">{contact?.role || "—"}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {company?.industry || "—"}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {company?.website ? (
-                          <a
-                            href={
-                              company.website.startsWith("http")
-                                ? company.website
-                                : `https://${company.website}`
-                            }
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:underline"
-                          >
-                            {String(company.website).replace(/^https?:\/\//i, "")}
-                          </a>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <StageSelect leadId={lead.id} currentStage={lead.stage} />
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {formatDate(lead.last_contacted_at)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <LeadRowActions
-                          leadId={lead.id}
-                          phone={contact?.phone || company?.phone}
-                          email={contact?.email}
-                          companyName={company?.name}
-                          contactName={contact?.name}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        <>
+          {/* Mobile: stacked cards — no horizontal scroll */}
+          <div className="md:hidden space-y-3">
+            {visibleLeads.map((lead: any) => {
+              const company = firstRel(lead.zoftware_companies);
+              const contact = firstRel(lead.zoftware_contacts);
+              const website = company?.website as string | undefined;
+              return (
+                <div
+                  key={lead.id}
+                  className="rounded-xl border border-[rgba(62,206,247,0.12)] bg-[#161622] p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={`/leads/${lead.id}`}
+                        className="text-base font-semibold text-[#3ecef7] hover:underline break-words"
+                      >
+                        {company?.name || "—"}
+                      </Link>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {[company?.city, company?.industry].filter(Boolean).join(" · ") ||
+                          "—"}
+                      </p>
+                    </div>
+                    <div className="shrink-0">
+                      <StageSelect leadId={lead.id} currentStage={lead.stage} />
+                    </div>
+                  </div>
+
+                  {(contact?.name || contact?.role) && (
+                    <p className="text-sm text-slate-300">
+                      {contact?.name || "—"}
+                      {contact?.role ? (
+                        <span className="text-slate-500"> · {contact.role}</span>
+                      ) : null}
+                    </p>
+                  )}
+
+                  {website ? (
+                    <a
+                      href={website.startsWith("http") ? website : `https://${website}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-[#3ecef7] hover:underline break-all block"
+                    >
+                      {String(website).replace(/^https?:\/\//i, "")}
+                    </a>
+                  ) : null}
+
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/5">
+                    <span className="text-xs text-slate-500">
+                      Last: {formatDate(lead.last_contacted_at)}
+                    </span>
+                    <LeadRowActions
+                      leadId={lead.id}
+                      phone={contact?.phone || company?.phone}
+                      email={contact?.email}
+                      companyName={company?.name}
+                      contactName={contact?.name}
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
+
+          {/* Desktop: full table */}
+          <div className="hidden md:block bg-white rounded-lg shadow overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Company
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Contact
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Industry
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Website
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Stage
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Last contact
+                    </th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {visibleLeads.map((lead: any) => {
+                    const company = firstRel(lead.zoftware_companies);
+                    const contact = firstRel(lead.zoftware_contacts);
+                    return (
+                      <tr key={lead.id} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <Link
+                            href={`/leads/${lead.id}`}
+                            className="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                          >
+                            {company?.name || "—"}
+                          </Link>
+                          <div className="text-sm text-gray-500">{company?.city}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">{contact?.name || "—"}</div>
+                          <div className="text-sm text-gray-500">{contact?.role || "—"}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {company?.industry || "—"}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {company?.website ? (
+                            <a
+                              href={
+                                company.website.startsWith("http")
+                                  ? company.website
+                                  : `https://${company.website}`
+                              }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:underline"
+                            >
+                              {String(company.website).replace(/^https?:\/\//i, "")}
+                            </a>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <StageSelect leadId={lead.id} currentStage={lead.stage} />
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {formatDate(lead.last_contacted_at)}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                          <LeadRowActions
+                            leadId={lead.id}
+                            phone={contact?.phone || company?.phone}
+                            email={contact?.email}
+                            companyName={company?.name}
+                            contactName={contact?.name}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

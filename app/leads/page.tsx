@@ -42,7 +42,9 @@ export default async function LeadsPage({
 
   const params = await searchParams;
   const search = (params.search || "").toLowerCase();
-  const stageFilter = params.stage || "";
+  // Default to prospects (Larkspur behaviour). Empty string = explicit "All stages".
+  const stageParam = params.stage;
+  const stageFilter = stageParam === undefined ? "prospect" : stageParam;
   const industryFilter = params.industry || "";
 
   const { data: allLeads, error: leadsError } = await supabase
@@ -119,7 +121,12 @@ export default async function LeadsPage({
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Leads</h1>
           <p className="text-gray-600 mt-1 text-sm sm:text-base">
-            {visibleLeads.length} lead{visibleLeads.length === 1 ? "" : "s"} in pipeline
+            {visibleLeads.length} lead{visibleLeads.length === 1 ? "" : "s"}
+            {stageFilter === "prospect"
+              ? " (prospects)"
+              : stageFilter
+                ? ` (${stageFilter})`
+                : ""}
             {leadsError ? (
               <span className="text-red-500"> — query error: {leadsError.message}</span>
             ) : null}
@@ -155,7 +162,7 @@ export default async function LeadsPage({
             defaultValue={stageFilter}
             className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-transparent"
           >
-            <option value="">All</option>
+            <option value="">All stages</option>
             {allStages.map((s) => (
               <option key={s} value={s}>
                 {s}

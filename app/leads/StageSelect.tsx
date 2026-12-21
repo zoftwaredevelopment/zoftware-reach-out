@@ -14,14 +14,15 @@ const STAGES = [
   { value: "unreachable", label: "unreachable" },
 ] as const;
 
+/** Explicit colors — avoid gray-* utilities remapped by global dark theme. */
 const stageColors: Record<string, string> = {
-  prospect: "bg-gray-100 text-gray-800 border-gray-200",
-  contacted: "bg-blue-100 text-blue-800 border-blue-200",
-  replied: "bg-green-100 text-green-800 border-green-200",
-  meeting: "bg-purple-100 text-purple-800 border-purple-200",
-  client: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  disqualified: "bg-red-100 text-red-800 border-red-200",
-  unreachable: "bg-orange-100 text-orange-800 border-orange-200",
+  prospect: "bg-slate-700 text-white border-slate-500",
+  contacted: "bg-sky-700 text-white border-sky-500",
+  replied: "bg-emerald-700 text-white border-emerald-500",
+  meeting: "bg-violet-700 text-white border-violet-500",
+  client: "bg-teal-700 text-white border-teal-500",
+  disqualified: "bg-red-800 text-white border-red-600",
+  unreachable: "bg-orange-800 text-white border-orange-600",
 };
 
 export function StageSelect({
@@ -85,12 +86,13 @@ export function StageSelect({
       value={stage}
       onChange={onChange}
       disabled={saving}
-      className={`text-xs font-semibold rounded-full px-2 py-1 border focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-        stageColors[stage] || "bg-gray-100 text-gray-800 border-gray-200"
+      className={`text-xs font-semibold rounded-full px-2.5 py-1 border appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#3ecef7] ${
+        stageColors[stage] || "bg-slate-700 text-white border-slate-500"
       } ${saving ? "opacity-50" : ""}`}
+      style={{ colorScheme: "dark" }}
     >
       {STAGES.map((s) => (
-        <option key={s.value} value={s.value}>
+        <option key={s.value} value={s.value} className="bg-slate-800 text-white">
           {s.label}
         </option>
       ))}

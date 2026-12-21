@@ -9,6 +9,7 @@ import { EmailFallbackLink } from "./EmailFallbackLink";
 import { LinkedInLink } from "./LinkedInLink";
 import { SendConfirmBar } from "../SendConfirmBar";
 import { EditDetailsBar } from "./EditDetailsBar";
+import { ConversationHistory } from "./ConversationHistory";
 
 export default function LeadDetailPage({
   params,
@@ -24,15 +25,6 @@ export default function LeadDetailPage({
   const [disapproving, setDisapproving] = useState(false);
   const [generatedMessage, setGeneratedMessage] = useState<string | null>(null);
   const [messageError, setMessageError] = useState<string | null>(null);
-  const [replyInput, setReplyInput] = useState("");
-  const [replySaving, setReplySaving] = useState(false);
-  const [chatHistoryInput, setChatHistoryInput] = useState("");
-  const [chatHistorySaving, setChatHistorySaving] = useState(false);
-  const [chatHistoryResult, setChatHistoryResult] = useState<{
-    added: number;
-    total: number;
-    already: number;
-  } | null>(null);
   const [interactions, setInteractions] = useState<any[]>([]);
   const [contactMethod, setContactMethod] = useState<
     "linkedin" | "email" | "phone" | "whatsapp"
@@ -287,6 +279,8 @@ export default function LeadDetailPage({
           <p className="text-gray-500">No contact — use Edit details to add one</p>
         )}
       </div>
+
+      <ConversationHistory leadId={lead.id} interactions={interactions} />
 
       <div className="bg-white rounded-lg shadow p-6 mb-6">
         <h2 className="text-lg font-semibold mb-2">Generate message</h2>

@@ -6,6 +6,25 @@ import { LeadRowActions } from "./LeadRowActions";
 
 export const dynamic = "force-dynamic";
 
+/** PostgREST may return a related row as object or as a 1-element array. */
+function firstRel<T>(rel: T | T[] | null | undefined): T | null {
+  if (rel == null) return null;
+  return Array.isArray(rel) ? rel[0] ?? null : rel;
+}
+
+function formatDate(iso: string | null) {
+  if (!iso) return "—";
+  try {
+    const d = new Date(iso);
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  } catch {
+    return "—";
+  }
+}
+
 export default async function LeadsPage({
   searchParams,
 }: {
@@ -25,30 +44,37 @@ export default async function LeadsPage({
   const stageFilter = params.stage || "";
   const industryFilter = params.industry || "";
 
-  const { data: allLeads } = await supabase
+  // NOTE: zoftware_companies has no email column — only contacts do.
+  const { data: allLeads, error: leadsError } = await supabase
     .from("zoftware_leads")
     .select(
-      "*, zoftware_companies(name, industry, city, website, phone, email), zoftware_contacts(name, role, phone, email)"
+      "*, zoftware_companies(name, industry, city, website, phone), zoftware_contacts(name, role, phone, email)"
     )
     .neq("stage", "disqualified")
     .order("updated_at", { ascending: false });
 
+  if (leadsError) {
+    console.error("leads query failed:", leadsError.message);
+  }
+
   const leads = (allLeads || []).filter((lead: any) => {
+    const company = firstRel(lead.zoftware_companies);
+    const contact = firstRel(lead.zoftware_contacts);
+
     if (stageFilter && lead.stage !== stageFilter) return false;
     if (
       industryFilter &&
-      lead.zoftware_companies?.industry?.toLowerCase() !==
-        industryFilter.toLowerCase()
+      company?.industry?.toLowerCase() !== industryFilter.toLowerCase()
     )
       return false;
     if (search) {
-      const company = (lead.zoftware_companies?.name || "").toLowerCase();
-      const contact = (lead.zoftware_contacts?.name || "").toLowerCase();
-      const industry = (lead.zoftware_companies?.industry || "").toLowerCase();
-      const city = (lead.zoftware_companies?.city || "").toLowerCase();
+      const companyName = (company?.name || "").toLowerCase();
+      const contactName = (contact?.name || "").toLowerCase();
+      const industry = (company?.industry || "").toLowerCase();
+      const city = (company?.city || "").toLowerCase();
       if (
-        !company.includes(search) &&
-        !contact.includes(search) &&
+        !companyName.includes(search) &&
+        !contactName.includes(search) &&
         !industry.includes(search) &&
         !city.includes(search)
       )
@@ -57,34 +83,19 @@ export default async function LeadsPage({
     return true;
   });
 
-  const now = new Date();
-  const freshLeads = leads.filter((l: any) => {
-    if (!l.next_follow_up_at) return true;
-    return new Date(l.next_follow_up_at) > now;
-  });
+  // Show every non-disqualified lead (follow-ups page is separate).
+  // Optional stage filter still works via the dropdown.
+  const visibleLeads = leads;
 
   const allIndustries = [
     ...new Set(
       (allLeads || [])
-        .map((l: any) => l.zoftware_companies?.industry)
+        .map((l: any) => firstRel(l.zoftware_companies)?.industry)
         .filter(Boolean)
     ),
   ].sort();
 
   const allStages = [...new Set((allLeads || []).map((l: any) => l.stage))].sort();
-
-  function formatDate(iso: string | null) {
-    if (!iso) return "—";
-    try {
-      const d = new Date(iso);
-      const dd = String(d.getDate()).padStart(2, "0");
-      const mm = String(d.getMonth() + 1).padStart(2, "0");
-      const yyyy = d.getFullYear();
-      return `${dd}/${mm}/${yyyy}`;
-    } catch {
-      return "—";
-    }
-  }
 
   return (
     <div className="max-w-7xl mx-auto p-8">
@@ -92,7 +103,10 @@ export default async function LeadsPage({
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Leads</h1>
           <p className="text-gray-600 mt-1">
-            {freshLeads.length} lead{freshLeads.length === 1 ? "" : "s"} in pipeline
+            {visibleLeads.length} lead{visibleLeads.length === 1 ? "" : "s"} in pipeline
+            {leadsError ? (
+              <span className="text-red-500"> — query error: {leadsError.message}</span>
+            ) : null}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -142,8 +156,8 @@ export default async function LeadsPage({
           >
             <option value="">All</option>
             {allIndustries.map((ind) => (
-              <option key={ind} value={ind}>
-                {ind}
+              <option key={ind as string} value={ind as string}>
+                {ind as string}
               </option>
             ))}
           </select>
@@ -159,11 +173,11 @@ export default async function LeadsPage({
         </Link>
       </form>
 
-      {freshLeads.length === 0 ? (
+      {visibleLeads.length === 0 ? (
         <div className="bg-white rounded-lg shadow p-12 text-center">
           <p className="text-gray-600 mb-4">No leads match these filters</p>
-          <Link href="/companies-to-approve" className="text-blue-600 hover:text-blue-800 font-medium">
-            Review triage →
+          <Link href="/settings" className="text-blue-600 hover:text-blue-800 font-medium">
+            Settings / re-ingest →
           </Link>
         </div>
       ) : (
@@ -196,71 +210,63 @@ export default async function LeadsPage({
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {freshLeads.map((lead: any) => (
-                  <tr key={lead.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <Link
-                        href={`/leads/${lead.id}`}
-                        className="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline"
-                      >
-                        {lead.zoftware_companies?.name || "—"}
-                      </Link>
-                      <div className="text-sm text-gray-500">
-                        {lead.zoftware_companies?.city}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">
-                        {lead.zoftware_contacts?.name || "—"}
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        {lead.zoftware_contacts?.role || "—"}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {lead.zoftware_companies?.industry || "—"}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {lead.zoftware_companies?.website ? (
-                        <a
-                          href={
-                            lead.zoftware_companies.website.startsWith("http")
-                              ? lead.zoftware_companies.website
-                              : `https://${lead.zoftware_companies.website}`
-                          }
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-blue-600 hover:underline"
+                {visibleLeads.map((lead: any) => {
+                  const company = firstRel(lead.zoftware_companies);
+                  const contact = firstRel(lead.zoftware_contacts);
+                  return (
+                    <tr key={lead.id} className="hover:bg-gray-50">
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Link
+                          href={`/leads/${lead.id}`}
+                          className="text-sm font-medium text-blue-600 hover:text-blue-800 hover:underline"
                         >
-                          {String(lead.zoftware_companies.website).replace(/^https?:\/\//i, "")}
-                        </a>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <StageSelect leadId={lead.id} currentStage={lead.stage} />
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {formatDate(lead.last_contacted_at)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <LeadRowActions
-                        leadId={lead.id}
-                        phone={
-                          lead.zoftware_contacts?.phone ||
-                          lead.zoftware_companies?.phone
-                        }
-                        email={
-                          lead.zoftware_contacts?.email ||
-                          lead.zoftware_companies?.email
-                        }
-                        companyName={lead.zoftware_companies?.name}
-                        contactName={lead.zoftware_contacts?.name}
-                      />
-                    </td>
-                  </tr>
-                ))}
+                          {company?.name || "—"}
+                        </Link>
+                        <div className="text-sm text-gray-500">{company?.city}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">{contact?.name || "—"}</div>
+                        <div className="text-sm text-gray-500">{contact?.role || "—"}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {company?.industry || "—"}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {company?.website ? (
+                          <a
+                            href={
+                              company.website.startsWith("http")
+                                ? company.website
+                                : `https://${company.website}`
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 hover:underline"
+                          >
+                            {String(company.website).replace(/^https?:\/\//i, "")}
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <StageSelect leadId={lead.id} currentStage={lead.stage} />
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {formatDate(lead.last_contacted_at)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <LeadRowActions
+                          leadId={lead.id}
+                          phone={contact?.phone || company?.phone}
+                          email={contact?.email}
+                          companyName={company?.name}
+                          contactName={contact?.name}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

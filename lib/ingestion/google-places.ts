@@ -234,7 +234,7 @@ async function upsertCompany(
     .from("zoftware_companies")
     .select("id, disapproved_at")
     .eq("normalized_name", normalizedName)
-    .single();
+    .maybeSingle();
 
   if (existing) {
     return { status: "duplicate", linkedin: false };
@@ -279,8 +279,26 @@ async function upsertCompany(
     return { status: "duplicate", linkedin: false };
   }
 
+  // Primary contact so list/detail can show phone & email
+  const { data: contact, error: contactError } = await supabase
+    .from("zoftware_contacts")
+    .insert({
+      company_id: created.id,
+      name: place.name,
+      role: "Owner / Manager",
+      phone,
+      is_decision_maker: true,
+    })
+    .select("id")
+    .single();
+
+  if (contactError) {
+    console.error(`Contact insert failed for ${place.name}:`, contactError.message);
+  }
+
   const { error: leadError } = await supabase.from("zoftware_leads").insert({
     company_id: created.id,
+    contact_id: contact?.id ?? null,
     stage: "prospect",
     source: "google_places",
   });

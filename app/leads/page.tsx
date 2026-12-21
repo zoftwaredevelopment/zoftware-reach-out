@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { StageSelect } from "./StageSelect";
 import { LeadRowActions } from "./LeadRowActions";
+import { LeadsMobileStack, type MobileLead } from "./LeadsMobileStack";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,6 @@ export default async function LeadsPage({
   const stageFilter = params.stage || "";
   const industryFilter = params.industry || "";
 
-  // NOTE: zoftware_companies has no email column — only contacts do.
   const { data: allLeads, error: leadsError } = await supabase
     .from("zoftware_leads")
     .select(
@@ -84,6 +84,24 @@ export default async function LeadsPage({
   });
 
   const visibleLeads = leads;
+
+  const mobileLeads: MobileLead[] = visibleLeads.map((lead: any) => {
+    const company = firstRel(lead.zoftware_companies);
+    const contact = firstRel(lead.zoftware_contacts);
+    return {
+      id: lead.id,
+      stage: lead.stage,
+      last_contacted_at: lead.last_contacted_at,
+      companyName: company?.name ?? null,
+      city: company?.city ?? null,
+      industry: company?.industry ?? null,
+      website: company?.website ?? null,
+      phone: contact?.phone || company?.phone || null,
+      email: contact?.email ?? null,
+      contactName: contact?.name ?? null,
+      contactRole: contact?.role ?? null,
+    };
+  });
 
   const allIndustries = [
     ...new Set(
@@ -182,73 +200,8 @@ export default async function LeadsPage({
         </div>
       ) : (
         <>
-          {/* Mobile: stacked cards — no horizontal scroll */}
-          <div className="md:hidden space-y-3">
-            {visibleLeads.map((lead: any) => {
-              const company = firstRel(lead.zoftware_companies);
-              const contact = firstRel(lead.zoftware_contacts);
-              const website = company?.website as string | undefined;
-              return (
-                <div
-                  key={lead.id}
-                  className="rounded-xl border border-[rgba(62,206,247,0.12)] bg-[#161622] p-4 space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={`/leads/${lead.id}`}
-                        className="text-base font-semibold text-[#3ecef7] hover:underline break-words"
-                      >
-                        {company?.name || "—"}
-                      </Link>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        {[company?.city, company?.industry].filter(Boolean).join(" · ") ||
-                          "—"}
-                      </p>
-                    </div>
-                    <div className="shrink-0">
-                      <StageSelect leadId={lead.id} currentStage={lead.stage} />
-                    </div>
-                  </div>
+          <LeadsMobileStack leads={mobileLeads} />
 
-                  {(contact?.name || contact?.role) && (
-                    <p className="text-sm text-slate-300">
-                      {contact?.name || "—"}
-                      {contact?.role ? (
-                        <span className="text-slate-500"> · {contact.role}</span>
-                      ) : null}
-                    </p>
-                  )}
-
-                  {website ? (
-                    <a
-                      href={website.startsWith("http") ? website : `https://${website}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-[#3ecef7] hover:underline break-all block"
-                    >
-                      {String(website).replace(/^https?:\/\//i, "")}
-                    </a>
-                  ) : null}
-
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/5">
-                    <span className="text-xs text-slate-500">
-                      Last: {formatDate(lead.last_contacted_at)}
-                    </span>
-                    <LeadRowActions
-                      leadId={lead.id}
-                      phone={contact?.phone || company?.phone}
-                      email={contact?.email}
-                      companyName={company?.name}
-                      contactName={contact?.name}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Desktop: full table */}
           <div className="hidden md:block bg-white rounded-lg shadow overflow-hidden">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">

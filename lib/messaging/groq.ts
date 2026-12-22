@@ -32,7 +32,7 @@ export async function generateMessage(prompt: string): Promise<GroqCallResult> {
         {
           role: "system",
           content:
-            "You are a web-development consultant at Zoftware Development. Generate personalized WhatsApp outreach messages for Ottawa small-business decision-makers. Always refer to the company as \"Zoftware Development\" — never \"Zoftware Development Resourcing\". Keep messages concise (under 280 characters), friendly, and focused on websites and online stores that win customers. Never use phrases like \"cleaning businesses like [X]\" or \"[industry] businesses like [X]\" that imply Zoftware Development has worked in their industry — say \"Ottawa businesses like [X]\" instead. Return JSON with 'content' and 'variant' fields.",
+            "You are a web-development consultant at Zoftware Development. Generate personalized WhatsApp outreach messages for Ottawa small-business decision-makers. Always refer to the company as \"Zoftware Development\" — never \"Zoftware Development Resourcing\". Keep messages concise (under 280 characters), friendly, and focused on websites and online stores that win customers. Never use phrases like \"cleaning businesses like [X]\" or \"[industry] businesses like [X]\" that imply Zoftware Development has worked in their industry — say \"Ottawa businesses like [X]\" instead. Never output prospect-name placeholders or merge tags such as [first name], [First Name], [name], or {{first_name}}. If the prospect name is unavailable, use a simple "Hi" or no greeting. Introducing yourself as "Hi, I'm Mishael from Zoftware Development" is fine. Produce a finished, ready-to-send message, never a fill-in-the-blank template. Return JSON with 'content' and 'variant' fields.",
         },
         { role: "user", content: prompt },
       ],
@@ -78,7 +78,7 @@ export async function generateEmail(prompt: string): Promise<GroqEmailCallResult
       messages: [
         {
           role: "system",
-          content: "You are a web-development consultant at Zoftware Development writing concise, personalized cold emails to Ottawa small-business decision-makers. Always call the company Zoftware Development. Do not invent client relationships, case studies, or company facts. Return JSON with subject and body fields; the body must be plain text.",
+          content: "You are a web-development consultant at Zoftware Development writing concise, personalized cold emails to Ottawa small-business decision-makers. Always call the company Zoftware Development. Do not invent client relationships, case studies, or company facts. Never output prospect-name placeholders or merge tags such as [first name], [First Name], [name], or {{first_name}}. If the name is unavailable, use a simple "Hi" or no greeting. Introducing yourself as "Hi, I'm Mishael from Zoftware Development" is fine. Produce a finished, ready-to-send email, never a fill-in-the-blank template. Return JSON with subject and body fields; the body must be plain text.",
         },
         { role: "user", content: prompt },
       ],

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
-import { buildWhatsAppUrl } from "@/lib/messaging/whatsapp";
+import { buildWhatsAppWebUrl } from "@/lib/messaging/whatsapp";
 
 interface WhatsAppPhoneLinkProps {
   phone: string;
@@ -19,7 +19,7 @@ export function WhatsAppPhoneLink({
   onError,
 }: WhatsAppPhoneLinkProps) {
   const [preparing, setPreparing] = useState(false);
-  const href = buildWhatsAppUrl(phone, message);
+  const href = buildWhatsAppWebUrl(phone, message);
 
   if (!phone?.trim()) {
     return <span className="text-gray-400">No phone</span>;
@@ -27,26 +27,27 @@ export function WhatsAppPhoneLink({
 
   if (!href && message?.trim()) {
     return (
-      <span className="text-gray-500" title="Number cannot be used in wa.me">
+      <span className="text-gray-500" title="Number cannot be used in WhatsApp">
         {phone}
       </span>
     );
   }
 
   const handleClick = async (event: MouseEvent<HTMLAnchorElement>) => {
-    // Always prepare draft first; DB write happens only on Good?
+    // A prepared message can open directly; only Good? logs it in the database.
     if (message?.trim()) {
       onOpen(message.trim());
-      return; // let browser open href
+      return;
     }
 
     event.preventDefault();
     if (preparing) return;
 
+    // Reserve the tab during the click so the browser does not block it.
     const chatWindow = window.open("about:blank", "_blank");
     if (chatWindow) {
       chatWindow.opener = null;
-      chatWindow.document.title = "Preparing WhatsApp…";
+      chatWindow.document.title = "Preparing WhatsApp Web…";
       chatWindow.document.body.innerHTML =
         '<p style="font:14px system-ui;padding:24px">Preparing message…</p>';
     }
@@ -61,10 +62,10 @@ export function WhatsAppPhoneLink({
         return;
       }
 
-      const chatUrl = buildWhatsAppUrl(phone, draft);
+      const chatUrl = buildWhatsAppWebUrl(phone, draft);
       if (!chatUrl) {
         chatWindow?.close();
-        onError("This phone number cannot be used in a wa.me link.");
+        onError("This phone number cannot be used in WhatsApp.");
         return;
       }
 
@@ -86,13 +87,13 @@ export function WhatsAppPhoneLink({
   return (
     <span className="inline-flex items-center gap-2">
       <a
-        href={href || buildWhatsAppUrl(phone) || "#"}
+        href={href || buildWhatsAppWebUrl(phone) || "#"}
         target="_blank"
         rel="noopener noreferrer"
         onClick={handleClick}
         aria-busy={preparing}
         className="text-green-700 font-medium hover:underline"
-        title="Open WhatsApp — confirm Good? afterward to log"
+        title="Open WhatsApp Web — confirm Good? afterward to log"
       >
         {phone}
       </a>

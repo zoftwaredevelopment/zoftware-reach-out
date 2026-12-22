@@ -2,7 +2,7 @@
 
 import { useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { buildWhatsAppWebUrl } from "@/lib/messaging/whatsapp";
+import { buildWhatsAppUrl } from "@/lib/messaging/whatsapp";
 import { buildOutreachEmailSubject } from "@/lib/messaging/emailSubject";
 import { SendConfirmBar } from "./SendConfirmBar";
 
@@ -74,7 +74,7 @@ export function LeadRowActions({
         return;
       }
 
-      const chatUrl = buildWhatsAppWebUrl(phoneTrim, draft);
+      const chatUrl = buildWhatsAppUrl(phoneTrim, draft);
       if (!chatUrl) {
         chatWindow?.close();
         setError("This phone number cannot be used in WhatsApp.");
@@ -132,7 +132,7 @@ export function LeadRowActions({
             onClick={openWhatsApp}
             disabled={preparing}
             className="px-2.5 py-1 text-xs font-medium rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
-            title="Generate message and open WhatsApp Web in a new tab"
+            title="Generate message and open WhatsApp"
           >
             {preparing ? "…" : "WhatsApp"}
           </button>

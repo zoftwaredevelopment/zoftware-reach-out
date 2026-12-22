@@ -1,3 +1,4 @@
+// Prompt strings below are JavaScript string literals; escape any embedded quotation marks.
 const GROQ_MODEL = "openai/gpt-oss-120b";
 
 export interface GeneratedMessage {

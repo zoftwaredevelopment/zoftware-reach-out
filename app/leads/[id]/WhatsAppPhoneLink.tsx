@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
-import { buildWhatsAppWebUrl } from "@/lib/messaging/whatsapp";
+import { buildWhatsAppUrl } from "@/lib/messaging/whatsapp";
 
 interface WhatsAppPhoneLinkProps {
   phone: string;
@@ -19,7 +19,7 @@ export function WhatsAppPhoneLink({
   onError,
 }: WhatsAppPhoneLinkProps) {
   const [preparing, setPreparing] = useState(false);
-  const href = buildWhatsAppWebUrl(phone, message);
+  const href = buildWhatsAppUrl(phone, message);
 
   if (!phone?.trim()) {
     return <span className="text-gray-400">No phone</span>;
@@ -62,7 +62,7 @@ export function WhatsAppPhoneLink({
         return;
       }
 
-      const chatUrl = buildWhatsAppWebUrl(phone, draft);
+      const chatUrl = buildWhatsAppUrl(phone, draft);
       if (!chatUrl) {
         chatWindow?.close();
         onError("This phone number cannot be used in WhatsApp.");
@@ -87,13 +87,13 @@ export function WhatsAppPhoneLink({
   return (
     <span className="inline-flex items-center gap-2">
       <a
-        href={href || buildWhatsAppWebUrl(phone) || "#"}
+        href={href || buildWhatsAppUrl(phone) || "#"}
         target="_blank"
         rel="noopener noreferrer"
         onClick={handleClick}
         aria-busy={preparing}
         className="text-green-700 font-medium hover:underline"
-        title="Open WhatsApp Web — confirm Good? afterward to log"
+        title="Open WhatsApp — confirm Good? afterward to log"
       >
         {phone}
       </a>

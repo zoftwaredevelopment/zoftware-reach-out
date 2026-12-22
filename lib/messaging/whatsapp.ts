@@ -38,3 +38,18 @@ export function buildWhatsAppUrl(
   const text = message?.trim();
   return `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 }
+
+/** Opens the WhatsApp Web composer directly instead of handing off through wa.me. */
+export function buildWhatsAppWebUrl(
+  phone: string,
+  message?: string | null,
+): string | null {
+  const number = normalizeWhatsAppNumber(phone);
+  if (!number) return null;
+
+  const params = new URLSearchParams({ phone: number });
+  const text = message?.trim();
+  if (text) params.set("text", text);
+
+  return `https://web.whatsapp.com/send?${params.toString()}`;
+}

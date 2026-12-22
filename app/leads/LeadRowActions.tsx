@@ -2,7 +2,7 @@
 
 import { useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { buildWhatsAppUrl } from "@/lib/messaging/whatsapp";
+import { buildWhatsAppWebUrl } from "@/lib/messaging/whatsapp";
 import { buildOutreachEmailSubject } from "@/lib/messaging/emailSubject";
 import { SendConfirmBar } from "./SendConfirmBar";
 
@@ -58,10 +58,11 @@ export function LeadRowActions({
     setError(null);
     setPreparing(true);
 
+    // Open a blank tab synchronously inside the click to avoid popup blocking.
     const chatWindow = window.open("about:blank", "_blank");
     if (chatWindow) {
       chatWindow.opener = null;
-      chatWindow.document.title = "Preparing WhatsApp…";
+      chatWindow.document.title = "Preparing WhatsApp Web…";
       chatWindow.document.body.innerHTML =
         '<p style="font:14px system-ui;padding:24px">Preparing message…</p>';
     }
@@ -73,10 +74,10 @@ export function LeadRowActions({
         return;
       }
 
-      const chatUrl = buildWhatsAppUrl(phoneTrim, draft);
+      const chatUrl = buildWhatsAppWebUrl(phoneTrim, draft);
       if (!chatUrl) {
         chatWindow?.close();
-        setError("This phone number cannot be used in a wa.me link.");
+        setError("This phone number cannot be used in WhatsApp.");
         return;
       }
 
@@ -131,7 +132,7 @@ export function LeadRowActions({
             onClick={openWhatsApp}
             disabled={preparing}
             className="px-2.5 py-1 text-xs font-medium rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
-            title="Generate message and open WhatsApp"
+            title="Generate message and open WhatsApp Web in a new tab"
           >
             {preparing ? "…" : "WhatsApp"}
           </button>

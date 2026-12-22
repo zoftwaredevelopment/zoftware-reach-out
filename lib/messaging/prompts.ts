@@ -1,7 +1,7 @@
 import type { Company, Contact, MessageStage } from "@/lib/types";
 
 /** Bump when prompt product rules change so caches can invalidate. */
-export const MESSAGING_PROMPT_VERSION = "2026-12-15-linkedin-v1";
+export const MESSAGING_PROMPT_VERSION = "2026-12-22-linkedin-v2";
 
 export function buildMessagePrompt(
   company: Company,
@@ -43,6 +43,9 @@ ${historySection}Requirements:
 - Always say "Zoftware Development" — never "Zoftware Development Resourcing"
 - Introduce as "Mishael" from Zoftware Development in the body — no "-Mishael" sign-off
 - Natural greeting; never gendered salutations
+- NEVER include a prospect-name placeholder or merge tag such as [first name], [First Name], [name], or {{first_name}}. These messages must be ready to send, not fill-in-the-blank templates.
+- If the contact name is known, use their actual first name naturally. If it is unknown, simply say "Hi" or omit the name entirely. Never ask the user to fill in a name.
+- Introducing yourself with "Hi, I'm Mishael from Zoftware Development" is perfectly fine.
 - Clear low-pressure CTA (e.g. free 20-minute scoping call or homepage concept)
 - Avoid "I hope this message finds you well"
 - Do NOT invent claims about their team, growth, or open projects
@@ -63,6 +66,7 @@ Requirements:
 - Subject: clear, natural, under 70 characters, no clickbait
 - Body: 80–120 words plain text, friendly and professional
 - Greet naturally and introduce Mishael from Zoftware Development
+- NEVER include prospect-name placeholders or merge tags such as [first name], [First Name], [name], or {{first_name}}. If the contact name is unavailable, use "Hi" without a name or omit the greeting. This must be a ready-to-send email, not a template.
 - Ask about their current website or online store needs; clear low-pressure CTA
 - Industry is context only — do not claim existing clients in that industry
 - Do not invent growth, vacancies, or case studies

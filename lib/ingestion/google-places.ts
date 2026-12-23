@@ -233,6 +233,63 @@ export async function enrichMissingLinkedIn(limit = 40): Promise<{
   return { checked, updated, skipped };
 }
 
+export async function enrichMissingEmails(limit = 20): Promise<{
+  checked: number;
+  updated: number;
+  skipped: number;
+}> {
+  const supabase = createAdminClient();
+  const { data: rows, error } = await supabase
+    .from("zoftware_contacts")
+    .select("id, email, notes, zoftware_companies(website)")
+    .is("email", null)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) throw new Error(error.message);
+
+  let checked = 0;
+  let updated = 0;
+  let skipped = 0;
+  const candidates = (rows || []).filter((row: any) => {
+    const company = Array.isArray(row.zoftware_companies)
+      ? row.zoftware_companies[0]
+      : row.zoftware_companies;
+    return !!company?.website;
+  });
+
+  for (let i = 0; i < candidates.length; i += 4) {
+    const batch = candidates.slice(i, i + 4);
+    const results = await Promise.all(batch.map(async (row: any) => {
+      const company = Array.isArray(row.zoftware_companies)
+        ? row.zoftware_companies[0]
+        : row.zoftware_companies;
+      const found = await findPublicEmail(company.website);
+      return { row, found };
+    }));
+
+    for (const { row, found } of results) {
+      checked++;
+      if (!found) {
+        skipped++;
+        continue;
+      }
+      const note = [row.notes, `Public email found on: ${found.sourceUrl}`]
+        .filter(Boolean)
+        .join("\\n");
+      const { error: updateError } = await supabase
+        .from("zoftware_contacts")
+        .update({ email: found.email, notes: note })
+        .eq("id", row.id)
+        .is("email", null);
+      if (updateError) skipped++;
+      else updated++;
+    }
+  }
+
+  return { checked, updated, skipped: skipped + (rows?.length || 0) - candidates.length };
+}
+
 async function upsertCompany(
   supabase: ReturnType<typeof createAdminClient>,
   place: GooglePlaceResult,

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { RunIngestionButton } from "./RunIngestionButton";
+import { EnrichEmailButton } from "./EnrichEmailButton";
 import { ResetNigeriaButton } from "./ResetNigeriaButton";
 
 export default async function SettingsPage() {
@@ -44,6 +45,15 @@ export default async function SettingsPage() {
           fresh ones.
         </p>
         <ResetNigeriaButton />
+      </div>
+
+      <div className="mb-6 bg-white rounded-lg shadow p-6">
+        <h2 className="text-lg font-semibold text-gray-900 mb-2">Contact enrichment</h2>
+        <p className="text-sm text-gray-600 mb-3">
+          Find publicly listed business email addresses on company websites and contact pages.
+          This also checks existing contacts that are missing an email.
+        </p>
+        <EnrichEmailButton />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -95,7 +95,7 @@ async function publicUrl(input: string, base?: string): Promise<URL> {
 
 async function fetchPublicHtml(input: string): Promise<{ html: string; url: string } | null> {
   try {
-    const deadline = Date.now() + 15000;
+    const deadline = Date.now() + 7000;
     let current = input;
     for (let redirects = 0; redirects < 4; redirects++) {
       const remaining = deadline - Date.now();

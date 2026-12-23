@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Industry, SavedSearch } from "@/lib/types";
 import { findLinkedInOnWebsite } from "./linkedin-from-website";
+import { findPublicEmail } from "@/lib/messaging/email-finder";
 
 export interface GooglePlaceResult {
   place_id: string;
@@ -20,6 +21,7 @@ export interface IngestSummary {
   duplicates: number;
   failed: number;
   linkedin_found: number;
+  emails_found: number;
   error: string | null;
 }
 
@@ -123,6 +125,7 @@ export async function runIngestion(): Promise<IngestSummary[]> {
     let duplicates = 0;
     let failed = 0;
     let linkedinFound = 0;
+    let emailsFound = 0;
     let error: string | null = null;
 
     try {
@@ -139,14 +142,20 @@ export async function runIngestion(): Promise<IngestSummary[]> {
         const places = await searchGooglePlaces(term, location, apiKey);
         fetched += places.length;
 
-        for (const place of places) {
-          const result = await upsertCompany(supabase, place, search.industry);
-          if (result.status === "inserted") {
-            inserted++;
+        // Enrich a small group concurrently so website lookups don't make ingestion
+        // spend the full serverless execution window on one company at a time.
+        for (let i = 0; i < places.length; i += 5) {
+          const batch = places.slice(i, i + 5);
+          const results = await Promise.all(
+            batch.map((place) => upsertCompany(supabase, place, search.industry)),
+          );
+          for (const result of results) {
+            if (result.status === "inserted") inserted++;
+            if (result.status === "duplicate") duplicates++;
+            if (result.status === "failed") failed++;
             if (result.linkedin) linkedinFound++;
+            if (result.email) emailsFound++;
           }
-          if (result.status === "duplicate") duplicates++;
-          if (result.status === "failed") failed++;
         }
 
         await new Promise((resolve) => setTimeout(resolve, 100));
@@ -172,6 +181,7 @@ export async function runIngestion(): Promise<IngestSummary[]> {
       duplicates,
       failed,
       linkedin_found: linkedinFound,
+      emails_found: emailsFound,
       error,
     });
   }
@@ -227,7 +237,7 @@ async function upsertCompany(
   supabase: ReturnType<typeof createAdminClient>,
   place: GooglePlaceResult,
   industry: Industry | null,
-): Promise<{ status: "inserted" | "duplicate" | "failed"; linkedin: boolean }> {
+): Promise<{ status: "inserted" | "duplicate" | "failed"; linkedin: boolean; email: boolean }> {
   const normalizedName = normalizeCompanyName(place.name);
 
   const { data: existing } = await supabase
@@ -237,7 +247,7 @@ async function upsertCompany(
     .maybeSingle();
 
   if (existing) {
-    return { status: "duplicate", linkedin: false };
+    return { status: "duplicate", linkedin: false, email: false };
   }
 
   let linkedinUrl: string | null = null;
@@ -247,6 +257,14 @@ async function upsertCompany(
 
   const phone = (place.formatted_phone_number || "").trim() || null;
   const website = (place.website || "").trim() || null;
+  let publicEmail: { email: string; sourceUrl: string } | null = null;
+  if (website) {
+    try {
+      publicEmail = await findPublicEmail(website);
+    } catch {
+      // Email discovery is best-effort; never block a lead because a website is unavailable.
+    }
+  }
   const unreachable = !phone && !website;
 
   const row: Record<string, unknown> = {
@@ -272,11 +290,11 @@ async function upsertCompany(
 
   if (insertError || !created?.id) {
     console.error(`Failed to insert company ${place.name}:`, insertError?.message);
-    return { status: "failed", linkedin: false };
+    return { status: "failed", linkedin: false, email: false };
   }
 
   if (unreachable) {
-    return { status: "duplicate", linkedin: false };
+    return { status: "duplicate", linkedin: false, email: false };
   }
 
   // Primary contact so list/detail can show phone & email
@@ -287,6 +305,8 @@ async function upsertCompany(
       name: place.name,
       role: "Owner / Manager",
       phone,
+      email: publicEmail?.email ?? null,
+      notes: publicEmail ? `Public email found on: ${publicEmail.sourceUrl}` : null,
       is_decision_maker: true,
     })
     .select("id")
@@ -305,8 +325,8 @@ async function upsertCompany(
 
   if (leadError) {
     console.error(`Company inserted but lead failed for ${place.name}:`, leadError.message);
-    return { status: "failed", linkedin: !!linkedinUrl };
+    return { status: "failed", linkedin: !!linkedinUrl, email: !!publicEmail };
   }
 
-  return { status: "inserted", linkedin: !!linkedinUrl };
+  return { status: "inserted", linkedin: !!linkedinUrl, email: !!publicEmail };
 }
